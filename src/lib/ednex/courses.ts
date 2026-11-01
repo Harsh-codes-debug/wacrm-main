@@ -106,3 +106,4 @@ export const EDNEX_CUSTOM_FIELDS = [
     fieldOptions: null,
   },
 ];
+

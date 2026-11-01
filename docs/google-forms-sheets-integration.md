@@ -106,3 +106,4 @@ function onFormSubmit(e) {
 4. Click **Save** and grant permissions if prompted by Google.
 
 That's it! Every new response in your Google Form will automatically appear in your **Ednex Academy WACRM** dashboard in real time!
+
