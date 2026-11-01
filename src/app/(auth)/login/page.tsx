@@ -16,6 +16,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { MessageSquare, UsersRound } from "lucide-react";
+import { EdnexLogoMark } from "@/components/layout/ednex-logo";
 
 // `useSearchParams` opts the component out of static prerendering
 // unless it sits under a Suspense boundary. We split the form into
@@ -87,14 +88,16 @@ function LoginPageInner() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <Card className="w-full max-w-md border-border bg-card">
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            {inviteToken ? (
-              <UsersRound className="h-6 w-6 text-primary" />
-            ) : (
-              <MessageSquare className="h-6 w-6 text-primary" />
-            )}
+          <div className="mb-3 flex flex-col items-center">
+            <EdnexLogoMark className="h-12 w-12 shadow-lg shadow-indigo-500/25" />
+            <div className="mt-2 text-xs font-semibold uppercase tracking-widest text-indigo-500">
+              Ednex Academy
+            </div>
+            <div className="text-[10px] text-muted-foreground tracking-wider uppercase">
+              Learn • Innovate • Excel
+            </div>
           </div>
-          <CardTitle className="text-xl text-foreground">
+          <CardTitle className="text-xl text-foreground font-semibold">
             {inviteToken ? t('titleAccept') : t('titleWelcome')}
           </CardTitle>
           <CardDescription className="text-muted-foreground">

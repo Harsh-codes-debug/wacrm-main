@@ -17,7 +17,7 @@
     "linkInvalid": "That link couldn’t be used to sign you in. If you were confirming your email, it may already be verified — just sign in below. For a password reset, request a new link and open it in the same browser you requested it from."
   },
   "Sidebar": {
-    "title": "CRM Template for WhatsApp",
+    "title": "Ednex Academy",
     "primaryNav": "Primary",
     "dashboard": "Dashboard",
     "inbox": "Inbox",
@@ -762,8 +762,8 @@
       "createPipeline": "Create Pipeline",
       "newPipeline": "New Pipeline",
       "pipelineName": "Pipeline Name",
-      "pipelineNamePlaceholder": "e.g., Enterprise Sales",
-      "defaultStagesDesc": "Default stages (New Lead → Won) will be created automatically.",
+      "pipelineNamePlaceholder": "e.g., Student Admissions 2026",
+      "defaultStagesDesc": "Default stages (New Enquiry → Enrolled) will be created automatically.",
       "cancel": "Cancel",
       "creating": "Creating...",
       "createPipelineBtn": "Create Pipeline",
@@ -772,13 +772,17 @@
       "toastFailedCreatePipeline": "Failed to create pipeline",
       "toastPipelineCreated": "Pipeline created",
       "toastNotLinkedToAccount": "Your profile is not linked to an account.",
-      "defaultPipelineName": "Sales Pipeline",
+      "defaultPipelineName": "Student Admissions Pipeline",
       "defaultStages": {
-        "newLead": "New Lead",
-        "qualified": "Qualified",
-        "proposalSent": "Proposal Sent",
-        "negotiation": "Negotiation",
-        "won": "Won"
+        "newEnquiry": "New Enquiry",
+        "contacted": "Contacted",
+        "interested": "Interested",
+        "counsellingScheduled": "Counselling Scheduled",
+        "followUpRequired": "Follow-up Required",
+        "registered": "Registered",
+        "paymentPending": "Payment Pending",
+        "enrolled": "Enrolled",
+        "notInterested": "Not Interested"
       }
     },
     "board": {
@@ -2412,7 +2416,7 @@
     }
   },
   "Metadata": {
-    "description": "Self-hostable CRM template for WhatsApp."
+    "description": "Intelligent WhatsApp CRM & Automation System for Ednex Academy — Learn • Innovate • Excel"
   },
   "Currency": {
     "USD": "US Dollar",
