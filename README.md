@@ -1,4 +1,4 @@
-# El Colonia — Commerce CRM
+# CRM — El Colonia Commerce CRM
 
 > WhatsApp Business CRM, e-commerce operations console, and WooCommerce-ready automation platform customized for **El Colonia** (`https://elcolonia.in/` — *Exquisite Indian Jewellery & Attars*).
 
