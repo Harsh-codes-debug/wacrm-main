@@ -41,11 +41,35 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next({ request })
   }
 
+  // When Supabase env vars are not configured (e.g., standalone Client Demo
+  // deployment), skip Supabase auth checks so /login and Demo Mode never crash
+  // with HTTP 500. Protected pages still redirect to /login unless the user
+  // enters Demo Mode explicitly via POST /api/demo/enter.
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!supabaseUrl || !supabaseAnonKey) {
+    const protectedPathsNoDb = [
+      '/dashboard', '/inbox', '/customers', '/contacts', '/orders',
+      '/products', '/abandoned-carts', '/campaigns', '/pipelines',
+      '/broadcasts', '/automations', '/templates', '/flows', '/agents',
+      '/analytics', '/integrations', '/team', '/notifications', '/settings',
+    ]
+    if (!isDemoPreview && protectedPathsNoDb.some(path => pathname.startsWith(path))) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/login'
+      return NextResponse.redirect(url)
+    }
+    if (pathname.startsWith('/api/whatsapp/') && !pathname.includes('/webhook')) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    return NextResponse.next({ request })
+  }
+
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    supabaseUrl,
+    supabaseAnonKey,
     {
       global: {
         fetch: fetchWithTimeout,

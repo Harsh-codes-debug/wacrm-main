@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.local.example
+node_modules
+.next
+.git
+supabase/all_migrations.sql
+*.zip

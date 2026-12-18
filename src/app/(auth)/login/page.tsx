@@ -50,15 +50,40 @@ function LoginPageInner() {
     e.preventDefault();
     setError(null);
     setLoading(true);
+    if (
+      !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+      !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    ) {
+      setError(
+        "Live authentication is not configured on this demo deployment. Click “Explore Demo Mode” above to preview El Colonia with sample data.",
+      );
+      setLoading(false);
+      return;
+    }
+
     const supabase = createClient();
 
-    const { error: authErr } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    try {
+      const { error: authErr } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
 
-    if (authErr) {
-      setError(authErr.message);
+      if (authErr) {
+        const isNetworkErr =
+          /failed to fetch|fetch failed|network/i.test(authErr.message);
+        setError(
+          isNetworkErr
+            ? "Could not reach Supabase (the project may be paused or offline). Click “Explore Demo Mode” above to preview El Colonia with sample data, or restore your Supabase project in the dashboard."
+            : authErr.message,
+        );
+        setLoading(false);
+        return;
+      }
+    } catch {
+      setError(
+        "Could not reach Supabase (the project may be paused or offline). Click “Explore Demo Mode” above to preview El Colonia with sample data, or restore your Supabase project in the dashboard.",
+      );
       setLoading(false);
       return;
     }
