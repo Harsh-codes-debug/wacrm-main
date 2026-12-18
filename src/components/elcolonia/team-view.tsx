@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { Check, UserPlus } from "lucide-react";
 import { useDemo } from "@/lib/demo/demo-store";
 import type { EcTeamMember } from "@/lib/demo/types";
-import { DemoDataTag } from "./status-badges";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,6 +15,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 const PERMISSIONS = [
   { capability: "View dashboard, orders, customers, analytics", owner: true, admin: true, agent: true, viewer: true },
@@ -37,7 +43,7 @@ export function TeamDemoView() {
     e.preventDefault();
     if (!name.trim() || !email.trim()) return;
     inviteMember(name.trim(), email.trim(), role);
-    toast.info("Team invitation simulated in Demo Mode (no email sent).");
+    toast.info("Invitation simulated in Demo Mode (no email sent).");
     setOpen(false);
     setName("");
     setEmail("");
@@ -45,67 +51,63 @@ export function TeamDemoView() {
   };
 
   return (
-    <div className="mx-auto flex max-w-[1400px] flex-col gap-6">
+    <div className="mx-auto max-w-[1360px] space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-xl font-semibold tracking-tight text-foreground">
-              Team Management
-            </h2>
-            <DemoDataTag />
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Role-based access aligned with database Row-Level Security policies (owner / admin / agent / viewer).
-          </p>
-        </div>
-        <Button size="sm" onClick={() => setOpen(true)}>
-          <UserPlus className="mr-1.5 h-3.5 w-3.5" />
-          Invite Member
+        <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
+          Team
+        </h1>
+        <Button type="button" size="sm" onClick={() => setOpen(true)}>
+          <UserPlus className="h-3.5 w-3.5" />
+          Invite member
         </Button>
       </div>
 
       <section className="overflow-hidden rounded-lg border border-border bg-card">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-left text-[13px]">
             <thead>
-              <tr className="border-b border-border bg-card-2 text-xs font-medium text-muted-foreground">
-                <th className="px-4 py-3">Member</th>
-                <th className="px-4 py-3">Email</th>
-                <th className="px-4 py-3">Role</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Assigned Chats</th>
+              <tr className="border-b border-border bg-muted/40 text-[12px] font-medium text-muted-foreground">
+                <th className="px-4 py-2.5">Member</th>
+                <th className="px-4 py-2.5">Email</th>
+                <th className="px-4 py-2.5">Role</th>
+                <th className="px-4 py-2.5">Status</th>
+                <th className="px-4 py-2.5 text-right">Assigned chats</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {state.teamMembers.map((m) => (
-                <tr key={m.id}>
-                  <td className="px-4 py-3 font-medium text-foreground">{m.name}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{m.email}</td>
-                  <td className="px-4 py-3">
+                <tr key={m.id} className="hover:bg-muted/40">
+                  <td className="px-4 py-2.5 font-medium text-foreground">{m.name}</td>
+                  <td className="px-4 py-2.5 text-muted-foreground">{m.email}</td>
+                  <td className="px-4 py-2.5">
                     {m.role === "owner" ? (
-                      <span className="rounded-full border border-primary/30 bg-primary-soft px-2.5 py-0.5 text-xs font-medium text-primary">
+                      <span className="inline-flex rounded-md border border-border bg-muted px-2 py-0.5 text-[11.5px] font-medium text-foreground">
                         Owner
                       </span>
                     ) : (
-                      <select
-                        aria-label={`Role for ${m.name}`}
+                      <Select
                         value={m.role}
-                        onChange={(e) => {
-                          updateMemberRole(m.id, e.target.value as EcTeamMember["role"]);
+                        onValueChange={(v) => {
+                          if (!v) return;
+                          updateMemberRole(m.id, v as EcTeamMember["role"]);
                           toast.success(`Updated ${m.name} role.`);
                         }}
-                        className="h-8 rounded-md border border-input bg-background px-2 text-xs capitalize"
                       >
-                        <option value="admin">Admin</option>
-                        <option value="agent">Agent</option>
-                        <option value="viewer">Viewer</option>
-                      </select>
+                        <SelectTrigger className="h-7.5 w-[110px] text-[12px] capitalize">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="admin">Admin</SelectItem>
+                          <SelectItem value="agent">Agent</SelectItem>
+                          <SelectItem value="viewer">Viewer</SelectItem>
+                        </SelectContent>
+                      </Select>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-xs capitalize text-muted-foreground">
+                  <td className="px-4 py-2.5 text-[12.5px] capitalize text-muted-foreground">
                     {m.status}
                   </td>
-                  <td className="px-4 py-3 text-right tabular-nums text-foreground">
+                  <td className="px-4 py-2.5 text-right tabular-nums text-foreground">
                     {m.assignedConversations}
                   </td>
                 </tr>
@@ -116,11 +118,11 @@ export function TeamDemoView() {
       </section>
 
       <section className="overflow-hidden rounded-lg border border-border bg-card">
-        <div className="border-b border-border bg-card-2 px-4 py-3 text-sm font-semibold text-foreground">
-          Role Permission Matrix
+        <div className="border-b border-border bg-muted/40 px-4 py-2.5 text-[13px] font-semibold text-foreground">
+          Role permissions
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-[12.5px]">
             <thead>
               <tr className="border-b border-border text-muted-foreground">
                 <th className="px-4 py-2.5">Capability</th>
@@ -151,18 +153,21 @@ export function TeamDemoView() {
       </section>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Invite Team Member (Demo)</DialogTitle>
+            <DialogTitle className="text-[16px] font-semibold">
+              Invite team member
+            </DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleInvite} className="space-y-3">
+          <form onSubmit={handleInvite} className="space-y-3 text-[13px]">
             <div className="space-y-1">
-              <Label>Full Name</Label>
-              <Input required value={name} onChange={(e) => setName(e.target.value)} />
+              <Label htmlFor="tm-name">Full name</Label>
+              <Input id="tm-name" required value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <div className="space-y-1">
-              <Label>Work Email</Label>
+              <Label htmlFor="tm-email">Work email</Label>
               <Input
+                id="tm-email"
                 required
                 type="email"
                 value={email}
@@ -170,22 +175,23 @@ export function TeamDemoView() {
               />
             </div>
             <div className="space-y-1">
-              <Label>Role</Label>
-              <select
-                value={role}
-                onChange={(e) => setRole(e.target.value as EcTeamMember["role"])}
-                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-              >
-                <option value="admin">Admin</option>
-                <option value="agent">Agent</option>
-                <option value="viewer">Viewer</option>
-              </select>
+              <Label htmlFor="tm-role">Role</Label>
+              <Select value={role} onValueChange={(v) => setRole(v as EcTeamMember["role"])}>
+                <SelectTrigger id="tm-role">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="admin">Admin</SelectItem>
+                  <SelectItem value="agent">Agent</SelectItem>
+                  <SelectItem value="viewer">Viewer</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit">Send Invite (Simulated)</Button>
+              <Button type="submit" size="sm">Send invite</Button>
             </DialogFooter>
           </form>
         </DialogContent>

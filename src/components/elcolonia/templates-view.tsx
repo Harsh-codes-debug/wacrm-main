@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { useDemo } from "@/lib/demo/demo-store";
 import type { EcTemplate } from "@/lib/demo/types";
-import { DemoDataTag, TemplateStatusBadge } from "./status-badges";
+import { TemplateStatusBadge } from "./status-badges";
+import { ConfirmDialog } from "./confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,12 +18,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 
 export function TemplatesDemoView() {
   const { state, saveTemplate, deleteTemplate } = useDemo();
-  const [selected, setSelected] = useState<EcTemplate | null>(state.templates[0] ?? null);
+  const [selectedId, setSelectedId] = useState<string>(
+    () => state.templates[0]?.id ?? "",
+  );
   const [catFilter, setCatFilter] = useState<string>("all");
   const [open, setOpen] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: "",
     category: "Utility" as EcTemplate["category"],
@@ -40,9 +52,8 @@ export function TemplatesDemoView() {
     [state.templates, catFilter],
   );
 
-  const liveSelected = selected
-    ? state.templates.find((t) => t.id === selected.id) ?? filtered[0] ?? null
-    : filtered[0] ?? null;
+  const liveSelected =
+    state.templates.find((t) => t.id === selectedId) ?? filtered[0] ?? null;
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,7 +70,7 @@ export function TemplatesDemoView() {
       footerText: form.footerText.trim() || undefined,
       variables: vars,
     });
-    toast.success("Template draft saved (ready for Meta Business approval).");
+    toast.success("Template draft saved (pending Meta approval before live sends).");
     setOpen(false);
     setForm({
       name: "",
@@ -72,59 +83,55 @@ export function TemplatesDemoView() {
   };
 
   return (
-    <div className="mx-auto flex max-w-[1400px] flex-col gap-5">
+    <div className="mx-auto max-w-[1360px] space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-xl font-semibold tracking-tight text-foreground">
-              Message Templates
-            </h2>
-            <DemoDataTag />
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Pre-drafted Meta WhatsApp Business API templates. Submit for Meta approval before production use.
-          </p>
-        </div>
+        <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
+          Templates
+        </h1>
         <div className="flex items-center gap-2">
-          <select
-            aria-label="Filter category"
+          <Select
             value={catFilter}
-            onChange={(e) => setCatFilter(e.target.value)}
-            className="h-9 rounded-md border border-input bg-card px-3 text-sm"
+            onValueChange={(v) => setCatFilter(v ?? "all")}
           >
-            <option value="all">All categories</option>
-            <option value="Utility">Utility</option>
-            <option value="Marketing">Marketing</option>
-            <option value="Authentication">Authentication</option>
-          </select>
-          <Button size="sm" onClick={() => setOpen(true)}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            New Template
+            <SelectTrigger className="h-8 w-[150px] text-[12.5px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All categories</SelectItem>
+              <SelectItem value="Utility">Utility</SelectItem>
+              <SelectItem value="Marketing">Marketing</SelectItem>
+              <SelectItem value="Authentication">Authentication</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button type="button" size="sm" onClick={() => setOpen(true)}>
+            <Plus className="h-3.5 w-3.5" />
+            New template
           </Button>
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
+      <div className="grid gap-4 lg:grid-cols-[1.35fr_1fr]">
         <div className="overflow-hidden rounded-lg border border-border bg-card">
           <div className="divide-y divide-border">
             {filtered.map((tpl) => (
               <div
                 key={tpl.id}
-                onClick={() => setSelected(tpl)}
-                className={`flex cursor-pointer items-start justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-muted/40 ${
-                  liveSelected?.id === tpl.id ? "bg-primary-soft/60" : ""
-                }`}
+                onClick={() => setSelectedId(tpl.id)}
+                className={cn(
+                  "flex cursor-pointer items-start justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/40",
+                  liveSelected?.id === tpl.id && "bg-muted/70",
+                )}
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-foreground">
+                    <span className="font-mono text-[12.5px] font-medium text-foreground">
                       {tpl.name}
                     </span>
-                    <span className="rounded border border-border bg-card-2 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                    <span className="rounded border border-border bg-background px-1.5 py-0.5 text-[11px] text-muted-foreground">
                       {tpl.category}
                     </span>
                   </div>
-                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                  <p className="mt-1 line-clamp-2 text-[12.5px] text-muted-foreground">
                     {tpl.bodyText}
                   </p>
                 </div>
@@ -136,10 +143,9 @@ export function TemplatesDemoView() {
                       aria-label={`Delete ${tpl.name}`}
                       onClick={(e) => {
                         e.stopPropagation();
-                        deleteTemplate(tpl.id);
-                        toast.success("Draft template removed.");
+                        setConfirmDeleteId(tpl.id);
                       }}
-                      className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
+                      className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-status-critical"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -150,31 +156,31 @@ export function TemplatesDemoView() {
           </div>
         </div>
 
-        {/* WhatsApp Preview */}
-        <div className="rounded-lg border border-border bg-card p-5">
-          <h3 className="text-sm font-semibold text-foreground">
-            Template Preview
-          </h3>
+        {/* Neutral WhatsApp Preview */}
+        <div className="rounded-lg border border-border bg-card p-4">
+          <h2 className="text-[14px] font-semibold text-foreground">
+            Message preview
+          </h2>
           {liveSelected ? (
-            <div className="mt-4 space-y-3">
-              <div className="rounded-lg border border-border bg-[#efeae2] p-4 dark:bg-[#1f1a14]">
-                <div className="max-w-sm rounded-lg border border-border bg-card p-3.5 text-sm shadow-sm">
+            <div className="mt-3 space-y-3">
+              <div className="rounded-md border border-border bg-background p-4">
+                <div className="max-w-sm rounded-lg border border-emerald-200 bg-[#DCFCE7] p-3 text-[13px] text-zinc-900 dark:border-emerald-900/60 dark:bg-emerald-950/60 dark:text-emerald-50">
                   {liveSelected.headerText && (
-                    <p className="mb-1.5 text-xs font-semibold text-foreground">
+                    <p className="mb-1 text-[12.5px] font-semibold">
                       {liveSelected.headerText}
                     </p>
                   )}
-                  <p className="whitespace-pre-line text-[13px] leading-relaxed text-foreground">
+                  <p className="whitespace-pre-line leading-relaxed">
                     {liveSelected.bodyText}
                   </p>
                   {liveSelected.footerText && (
-                    <p className="mt-2 text-[11px] text-muted-foreground">
+                    <p className="mt-1.5 text-[11px] text-emerald-800/75 dark:text-emerald-200/75">
                       {liveSelected.footerText}
                     </p>
                   )}
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
                 <span>Language: {liveSelected.language}</span>
                 <span>·</span>
                 <span>
@@ -186,21 +192,26 @@ export function TemplatesDemoView() {
               </div>
             </div>
           ) : (
-            <p className="mt-4 text-xs text-muted-foreground">Select a template to preview.</p>
+            <p className="mt-4 text-[12.5px] text-muted-foreground">
+              Select a template to preview.
+            </p>
           )}
         </div>
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Create WhatsApp Template Draft</DialogTitle>
+            <DialogTitle className="text-[16px] font-semibold">
+              New template draft
+            </DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleSave} className="space-y-3">
+          <form onSubmit={handleSave} className="space-y-3 text-[13px]">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
-                <Label>Template Name (snake_case)</Label>
+                <Label htmlFor="tpl-name">Name (snake_case)</Label>
                 <Input
+                  id="tpl-name"
                   required
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -208,30 +219,36 @@ export function TemplatesDemoView() {
                 />
               </div>
               <div className="space-y-1">
-                <Label>Category</Label>
-                <select
+                <Label htmlFor="tpl-cat">Category</Label>
+                <Select
                   value={form.category}
-                  onChange={(e) =>
-                    setForm({ ...form, category: e.target.value as EcTemplate["category"] })
+                  onValueChange={(v) =>
+                    setForm({ ...form, category: v as EcTemplate["category"] })
                   }
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                 >
-                  <option value="Utility">Utility</option>
-                  <option value="Marketing">Marketing</option>
-                  <option value="Authentication">Authentication</option>
-                </select>
+                  <SelectTrigger id="tpl-cat">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Utility">Utility</SelectItem>
+                    <SelectItem value="Marketing">Marketing</SelectItem>
+                    <SelectItem value="Authentication">Authentication</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
             <div className="space-y-1">
-              <Label>Header (optional)</Label>
+              <Label htmlFor="tpl-header">Header (optional)</Label>
               <Input
+                id="tpl-header"
                 value={form.headerText}
                 onChange={(e) => setForm({ ...form, headerText: e.target.value })}
               />
             </div>
             <div className="space-y-1">
-              <Label>Body Text (use {"{{1}}"}, {"{{2}}"} variables)</Label>
+              <Label htmlFor="tpl-body">Body text (use {"{{1}}"}, {"{{2}}"} variables)</Label>
               <Textarea
+                id="tpl-body"
                 required
                 rows={4}
                 value={form.bodyText}
@@ -240,21 +257,38 @@ export function TemplatesDemoView() {
               />
             </div>
             <div className="space-y-1">
-              <Label>Footer</Label>
+              <Label htmlFor="tpl-footer">Footer</Label>
               <Input
+                id="tpl-footer"
                 value={form.footerText}
                 onChange={(e) => setForm({ ...form, footerText: e.target.value })}
               />
             </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit">Save Draft</Button>
+              <Button type="submit" size="sm">Save draft</Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(confirmDeleteId)}
+        onOpenChange={(o) => !o && setConfirmDeleteId(null)}
+        title="Delete template draft?"
+        description="This removes the draft template from the demo workspace."
+        confirmLabel="Delete"
+        destructive
+        onConfirm={() => {
+          if (confirmDeleteId) {
+            deleteTemplate(confirmDeleteId);
+            toast.success("Draft template removed.");
+          }
+          setConfirmDeleteId(null);
+        }}
+      />
     </div>
   );
 }

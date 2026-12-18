@@ -54,7 +54,10 @@ interface DemoContextValue {
     shippingAddress: string;
   }) => EcOrder;
   updateOrderStatus: (orderId: string, status: EcOrderStatus, note: string) => void;
+  bulkUpdateOrderStatus: (orderIds: string[], status: EcOrderStatus) => void;
   updateOrderTracking: (orderId: string, courierName: string, trackingNumber: string, trackingUrl?: string) => void;
+  deleteCustomers: (ids: string[]) => void;
+  bulkTagCustomers: (ids: string[], tag: string) => void;
   // Abandoned carts
   sendCartReminder: (cartId: string) => { ok: boolean; reason?: string };
   markCartRecovered: (cartId: string) => void;
@@ -100,7 +103,7 @@ export function DemoProvider({
         const raw = localStorage.getItem(DEMO_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as DemoState;
-          if (parsed && parsed.version === 1 && Array.isArray(parsed.orders)) {
+          if (parsed && parsed.version === 2 && Array.isArray(parsed.orders)) {
             setState(parsed);
           }
         }
@@ -478,6 +481,71 @@ export function DemoProvider({
     [commit, pushAudit],
   );
 
+  const bulkUpdateOrderStatus = useCallback(
+    (orderIds: string[], status: EcOrderStatus) => {
+      const idSet = new Set(orderIds);
+      const now = new Date().toISOString();
+      commit((prev) => ({
+        ...prev,
+        orders: prev.orders.map((o) =>
+          idSet.has(o.id)
+            ? {
+                ...o,
+                status,
+                paymentStatus:
+                  status === "refunded"
+                    ? "refunded"
+                    : status === "delivered" || status === "confirmed"
+                      ? "paid"
+                      : o.paymentStatus,
+                statusHistory: [
+                  ...o.statusHistory,
+                  {
+                    status,
+                    note: "Bulk status update",
+                    actor: "Demo User",
+                    timestamp: now,
+                  },
+                ],
+              }
+            : o,
+        ),
+      }));
+      pushAudit("ORDERS_BULK_UPDATED", `${orderIds.length} -> ${status}`);
+    },
+    [commit, pushAudit],
+  );
+
+  const deleteCustomers = useCallback(
+    (ids: string[]) => {
+      const idSet = new Set(ids);
+      commit((prev) => ({
+        ...prev,
+        customers: prev.customers.filter((c) => !idSet.has(c.id)),
+      }));
+      pushAudit("CUSTOMERS_DELETED_DEMO", `${ids.length} customer(s)`, "warning");
+    },
+    [commit, pushAudit],
+  );
+
+  const bulkTagCustomers = useCallback(
+    (ids: string[], tag: string) => {
+      const clean = tag.trim();
+      if (!clean) return;
+      const idSet = new Set(ids);
+      commit((prev) => ({
+        ...prev,
+        customers: prev.customers.map((c) =>
+          idSet.has(c.id) && !c.tags.includes(clean)
+            ? { ...c, tags: [...c.tags, clean] }
+            : c,
+        ),
+      }));
+      pushAudit("CUSTOMERS_TAGGED_DEMO", `${ids.length} -> ${clean}`);
+    },
+    [commit, pushAudit],
+  );
+
   const updateOrderTracking = useCallback(
     (
       orderId: string,
@@ -556,6 +624,7 @@ export function DemoProvider({
 
   const markCartRecovered = useCallback(
     (cartId: string) => {
+      const now = new Date().toISOString();
       commit((prev) => ({
         ...prev,
         abandonedCarts: prev.abandonedCarts.map((c) =>
@@ -563,8 +632,9 @@ export function DemoProvider({
             ? {
                 ...c,
                 recoveryStatus: "recovered",
+                recoveredAt: now,
                 recoveredOrderNumber:
-                  c.recoveredOrderNumber ?? `EC-2026-REC-${Math.floor(100 + Math.random() * 899)}`,
+                  c.recoveredOrderNumber ?? `EC-REC-${Math.floor(100 + Math.random() * 899)}`,
               }
             : c,
         ),
@@ -881,7 +951,10 @@ export function DemoProvider({
       updateProduct,
       createOrder,
       updateOrderStatus,
+      bulkUpdateOrderStatus,
       updateOrderTracking,
+      deleteCustomers,
+      bulkTagCustomers,
       sendCartReminder,
       markCartRecovered,
       sendSimulatedMessage,
@@ -913,7 +986,10 @@ export function DemoProvider({
       updateProduct,
       createOrder,
       updateOrderStatus,
+      bulkUpdateOrderStatus,
       updateOrderTracking,
+      deleteCustomers,
+      bulkTagCustomers,
       sendCartReminder,
       markCartRecovered,
       sendSimulatedMessage,

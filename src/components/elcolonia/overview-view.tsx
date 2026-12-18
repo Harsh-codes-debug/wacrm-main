@@ -3,362 +3,452 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import {
+  AlertTriangle,
+  ArrowDownRight,
+  ArrowRight,
   ArrowUpRight,
-  Clock,
   MessageSquare,
   ShoppingBag,
   ShoppingCart,
-  TrendingUp,
-  Users,
 } from "lucide-react";
 import { useDemo } from "@/lib/demo/demo-store";
+import {
+  buildConsistentDailySeries,
+  computeNeedsAttention,
+  computePeriodKpis,
+} from "@/lib/demo/metrics";
 import { formatInr } from "@/lib/elcolonia/brand";
-import { DemoDataTag, OrderStatusBadge } from "./status-badges";
-import { Button } from "@/components/ui/button";
+import type { EcOrderStatus } from "@/lib/demo/types";
+import { OrderStatusBadge } from "./status-badges";
 import { cn } from "@/lib/utils";
 
 type RangeOption = 7 | 14 | 30;
 
+const ORDER_STATUS_ORDER: Array<{ status: EcOrderStatus; label: string; bar: string }> = [
+  { status: "pending_payment", label: "Pending payment", bar: "bg-status-warning" },
+  { status: "confirmed", label: "Confirmed", bar: "bg-zinc-600 dark:bg-zinc-300" },
+  { status: "processing", label: "Processing", bar: "bg-zinc-500" },
+  { status: "shipped", label: "Shipped", bar: "bg-zinc-900 dark:bg-zinc-100" },
+  { status: "delivered", label: "Delivered", bar: "bg-status-good" },
+  { status: "cancelled", label: "Cancelled", bar: "bg-zinc-300 dark:bg-zinc-600" },
+  { status: "refunded", label: "Refunded", bar: "bg-status-critical" },
+];
+
+function formatShortDate(iso: string): string {
+  const d = new Date(iso);
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+}
+
+function formatAxisDate(dateKey: string): string {
+  const d = new Date(`${dateKey}T00:00:00Z`);
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+function formatRelative(iso: string, nowMs: number): string {
+  const mins = Math.max(0, Math.floor((nowMs - new Date(iso).getTime()) / 60000));
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
+}
+
+function DeltaLabel({ pct, range }: { pct: number | null; range: RangeOption }) {
+  if (pct === null) {
+    return (
+      <span className="text-[12px] text-muted-foreground">
+        No prior {range}d data
+      </span>
+    );
+  }
+  const positive = pct >= 0;
+  const Icon = positive ? ArrowUpRight : ArrowDownRight;
+  return (
+    <span className="inline-flex items-center gap-0.5 text-[12px] tabular-nums">
+      <Icon
+        className={cn(
+          "h-3.5 w-3.5",
+          positive ? "text-status-good" : "text-status-critical",
+        )}
+      />
+      <span className={positive ? "font-medium text-status-good" : "font-medium text-status-critical"}>
+        {positive ? "+" : ""}
+        {pct}%
+      </span>
+      <span className="text-muted-foreground">vs prior {range}d</span>
+    </span>
+  );
+}
+
 export function OverviewView() {
-  const { state, isDemo } = useDemo();
+  const { state } = useDemo();
   const [range, setRange] = useState<RangeOption>(30);
   const [now] = useState(() => Date.now());
 
-  const metricsSlice = useMemo(
-    () => state.dailyMetrics.slice(-range),
-    [state.dailyMetrics, range],
+  const kpis = useMemo(
+    () => computePeriodKpis(state, range, now),
+    [state, range, now],
+  );
+
+  const attention = useMemo(() => computeNeedsAttention(state), [state]);
+
+  const series = useMemo(
+    () => buildConsistentDailySeries(state.orders, state.abandonedCarts, range, now),
+    [state.orders, state.abandonedCarts, range, now],
   );
 
   const chartData = useMemo(
     () =>
-      metricsSlice.map((d) => ({
-        label: d.date.slice(5),
-        revenue: d.revenueInr,
+      series.map((d) => ({
+        date: d.date,
+        label: formatAxisDate(d.date),
+        sales: d.revenueInr,
         recovered: d.recoveredInr,
         orders: d.orders,
       })),
-    [metricsSlice],
+    [series],
   );
 
-  const kpis = useMemo(() => {
-    const totalRevenue = metricsSlice.reduce((s, d) => s + d.revenueInr, 0);
-    const totalOrders = metricsSlice.reduce((s, d) => s + d.orders, 0);
-    const recoveredRevenue = metricsSlice.reduce((s, d) => s + d.recoveredInr, 0);
-    const totalConversations = metricsSlice.reduce(
-      (s, d) => s + d.conversations,
-      0,
-    );
-    const pendingOrders = state.orders.filter(
-      (o) =>
-        o.status === "pending_payment" ||
-        o.status === "confirmed" ||
-        o.status === "processing",
-    ).length;
-    const completedOrders = state.orders.filter(
-      (o) => o.status === "delivered",
-    ).length;
-    const activeCarts = state.abandonedCarts.filter(
-      (c) => c.recoveryStatus === "abandoned" || c.recoveryStatus === "reminded",
-    ).length;
-    const sentCampaigns = state.campaigns.reduce((s, c) => s + c.sentCount, 0);
-    const readCampaigns = state.campaigns.reduce((s, c) => s + c.readCount, 0);
-    const readRate =
-      sentCampaigns > 0 ? Math.round((readCampaigns / sentCampaigns) * 100) : 0;
-    const newCustomers = state.customers.filter((c) => {
-      const days =
-        (now - new Date(c.createdAt).getTime()) / (1000 * 60 * 60 * 24);
-      return days <= range;
-    }).length;
-
-    return {
-      totalCustomers: state.customers.length,
-      newCustomers,
-      totalOrders,
-      pendingOrders,
-      completedOrders,
-      totalRevenue,
-      totalConversations,
-      activeCarts,
-      recoveredRevenue,
-      readRate,
-      responseRate: 92,
-    };
-  }, [metricsSlice, state.abandonedCarts, state.campaigns, state.customers, state.orders, range, now]);
-
-  const orderStatusBreakdown = useMemo(() => {
-    const counts: Record<string, number> = {
-      Pending: 0,
-      Confirmed: 0,
-      Processing: 0,
-      Shipped: 0,
-      Delivered: 0,
-      Refunded: 0,
-    };
+  const statusCounts = useMemo(() => {
+    const counts = new Map<EcOrderStatus, number>();
     for (const o of state.orders) {
-      if (o.status === "pending_payment") counts.Pending++;
-      else if (o.status === "confirmed") counts.Confirmed++;
-      else if (o.status === "processing") counts.Processing++;
-      else if (o.status === "shipped") counts.Shipped++;
-      else if (o.status === "delivered") counts.Delivered++;
-      else if (o.status === "refunded" || o.status === "cancelled") counts.Refunded++;
+      counts.set(o.status, (counts.get(o.status) ?? 0) + 1);
     }
-    return Object.entries(counts).map(([name, count]) => ({ name, count }));
+    return counts;
   }, [state.orders]);
 
-  return (
-    <div className="mx-auto flex max-w-[1400px] flex-col gap-6">
-      {/* Header & Date Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-xl font-semibold tracking-tight text-foreground">
-              Store &amp; Messaging Snapshot
-            </h2>
-            {isDemo && <DemoDataTag />}
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Consolidated view of orders, WhatsApp engagement, and cart recovery for El Colonia.
-          </p>
-        </div>
+  const totalOrderCount = Math.max(1, state.orders.length);
 
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-md border border-border bg-card p-0.5">
-            {([7, 14, 30] as RangeOption[]).map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => setRange(opt)}
-                className={cn(
-                  "rounded px-3 py-1.5 text-xs font-medium transition-colors",
-                  range === opt
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {opt} days
-              </button>
-            ))}
-          </div>
-          <Link href="/orders">
-            <Button size="sm" variant="outline">
-              View Orders
-              <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
-            </Button>
-          </Link>
+  const recentOrders = useMemo(
+    () =>
+      [...state.orders]
+        .sort((a, b) => (a.orderDate < b.orderDate ? 1 : -1))
+        .slice(0, 6),
+    [state.orders],
+  );
+
+  const recentConversations = useMemo(
+    () =>
+      [...state.conversations]
+        .sort((a, b) => (a.lastMessageAt < b.lastMessageAt ? 1 : -1))
+        .slice(0, 5),
+    [state.conversations],
+  );
+
+  const attentionItems = [
+    {
+      label: "Unread messages",
+      count: attention.unreadMessages,
+      href: "/inbox?filter=unread",
+      icon: MessageSquare,
+      accent: attention.unreadMessages > 0 ? "text-whatsapp" : "text-muted-foreground",
+    },
+    {
+      label: "Orders awaiting fulfilment",
+      count: attention.ordersAwaitingFulfilment,
+      href: "/orders?status=awaiting",
+      icon: ShoppingBag,
+      accent: attention.ordersAwaitingFulfilment > 0 ? "text-status-warning" : "text-muted-foreground",
+    },
+    {
+      label: "Abandoned carts",
+      count: attention.abandonedCarts,
+      href: "/abandoned-carts",
+      icon: ShoppingCart,
+      accent: attention.abandonedCarts > 0 ? "text-foreground" : "text-muted-foreground",
+    },
+    {
+      label: "Failed automations",
+      count: attention.failedAutomations,
+      href: "/automations?filter=failed",
+      icon: AlertTriangle,
+      accent: attention.failedAutomations > 0 ? "text-status-critical" : "text-muted-foreground",
+    },
+  ];
+
+  return (
+    <div className="mx-auto max-w-[1360px] space-y-5">
+      {/* Header + Date filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
+          Overview
+        </h1>
+        <div
+          role="group"
+          aria-label="Date range"
+          className="inline-flex rounded-md border border-border bg-card p-0.5"
+        >
+          {([7, 14, 30] as RangeOption[]).map((opt) => (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => setRange(opt)}
+              className={cn(
+                "rounded px-2.5 py-1 text-[12.5px] font-medium transition-colors",
+                range === opt
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {opt}d
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Primary KPI Strip (single unified hairline grid — no boxed card soup) */}
-      <section className="grid grid-cols-2 divide-y divide-border overflow-hidden rounded-lg border border-border bg-card sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0 lg:divide-x">
-        <KpiCell
-          label="Total Revenue"
-          value={formatInr(kpis.totalRevenue)}
-          sub={`Last ${range}d (demo)`}
-          icon={TrendingUp}
-        />
-        <KpiCell
-          label="Total Orders"
-          value={String(kpis.totalOrders)}
-          sub={`${kpis.pendingOrders} active · ${kpis.completedOrders} delivered`}
-          icon={ShoppingBag}
-        />
-        <KpiCell
-          label="Total Customers"
-          value={String(kpis.totalCustomers)}
-          sub={`+${kpis.newCustomers} in ${range}d`}
-          icon={Users}
-        />
-        <KpiCell
-          label="WhatsApp Chats"
-          value={String(kpis.totalConversations)}
-          sub={`${kpis.responseRate}% response rate`}
-          icon={MessageSquare}
-        />
-        <KpiCell
-          label="Abandoned Carts"
-          value={String(kpis.activeCarts)}
-          sub="Awaiting recovery"
-          icon={ShoppingCart}
-        />
-        <KpiCell
-          label="Recovered Revenue"
-          value={formatInr(kpis.recoveredRevenue)}
-          sub={`${kpis.readRate}% campaign read`}
-          icon={Clock}
-        />
+      {/* 4 Primary KPIs */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-lg border border-border bg-card p-4">
+          <p className="text-[12.5px] font-medium text-muted-foreground">Total sales</p>
+          <p className="mt-1.5 text-[24px] font-semibold tracking-tight tabular-nums text-foreground">
+            {formatInr(kpis.totalSales)}
+          </p>
+          <div className="mt-1">
+            <DeltaLabel pct={kpis.salesDeltaPct} range={range} />
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-border bg-card p-4">
+          <p className="text-[12.5px] font-medium text-muted-foreground">Total orders</p>
+          <p className="mt-1.5 text-[24px] font-semibold tracking-tight tabular-nums text-foreground">
+            {kpis.totalOrders}
+          </p>
+          <div className="mt-1">
+            <DeltaLabel pct={kpis.ordersDeltaPct} range={range} />
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-border bg-card p-4">
+          <p className="text-[12.5px] font-medium text-muted-foreground">New customers</p>
+          <p className="mt-1.5 text-[24px] font-semibold tracking-tight tabular-nums text-foreground">
+            {kpis.newCustomers}
+          </p>
+          <div className="mt-1">
+            <DeltaLabel pct={kpis.customersDeltaPct} range={range} />
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-border bg-card p-4">
+          <p className="text-[12.5px] font-medium text-muted-foreground">Recovered revenue</p>
+          <p className="mt-1.5 text-[24px] font-semibold tracking-tight tabular-nums text-foreground">
+            {formatInr(kpis.recoveredRevenue)}
+          </p>
+          <div className="mt-1">
+            <DeltaLabel pct={kpis.recoveredDeltaPct} range={range} />
+          </div>
+        </div>
+      </div>
+
+      {/* Needs attention */}
+      <section aria-labelledby="needs-attention-heading" className="rounded-lg border border-border bg-card">
+        <div className="border-b border-border px-4 py-2.5">
+          <h2 id="needs-attention-heading" className="text-[13px] font-semibold text-foreground">
+            Needs attention
+          </h2>
+        </div>
+        <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
+          {attentionItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="group flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Icon className={cn("h-4 w-4 shrink-0", item.accent)} />
+                  <span className="truncate text-[13px] text-foreground">
+                    {item.label}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <span className="text-[14px] font-semibold tabular-nums text-foreground">
+                    {item.count}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+                </div>
+              </Link>
+            );
+          })}
+        </div>
       </section>
 
-      {/* Main Analytics Grid */}
-      <div className="grid gap-6 lg:grid-cols-[1.65fr_1fr]">
-        {/* Revenue Trend */}
-        <section className="rounded-lg border border-border bg-card p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
-            <div>
-              <h3 className="text-sm font-semibold text-foreground">
-                Sales &amp; Cart Recovery Trend
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Daily revenue vs. recovered abandoned cart value (INR)
-              </p>
-            </div>
-            <div className="flex items-center gap-4 text-xs text-muted-foreground">
+      {/* Chart + Order status summary */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <section className="rounded-lg border border-border bg-card p-4 lg:col-span-2">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[15px] font-semibold text-foreground">
+              Sales performance
+            </h2>
+            <div className="flex items-center gap-4 text-[12px] text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-primary" />
-                Revenue
+                <span className="h-2 w-2 rounded-full bg-foreground" />
+                Sales ({range}d)
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#2f5e4e]" />
-                Recovered
+                <span className="h-2 w-2 rounded-full bg-status-good" />
+                Recovered carts
               </span>
             </div>
           </div>
-          <div className="h-[260px] w-full">
+          <div className="h-[220px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="elcRevFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#a67c2e" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#a67c2e" stopOpacity={0.01} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
+              <LineChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
                   axisLine={false}
                   tickLine={false}
+                  minTickGap={24}
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
                 />
                 <YAxis
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
                   axisLine={false}
                   tickLine={false}
-                  tickFormatter={(v) => `₹${Math.round(v / 1000)}k`}
+                  width={54}
+                  tickFormatter={(v: number) =>
+                    v >= 1000 ? `₹${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}k` : `₹${v}`
+                  }
+                  tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
                 />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: "var(--popover)",
                     borderColor: "var(--border)",
-                    borderRadius: "8px",
+                    borderRadius: "6px",
                     fontSize: "12px",
                     color: "var(--popover-foreground)",
+                    boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
                   }}
-                  formatter={(value) => formatInr(Number(value ?? 0))}
+                  formatter={(value, name) => [
+                    formatInr(Number(value ?? 0)),
+                    name === "sales" ? "Sales" : "Recovered",
+                  ]}
                 />
-                <Area
+                <Line
                   type="monotone"
-                  dataKey="revenue"
-                  name="Revenue"
-                  stroke="#a67c2e"
+                  dataKey="sales"
+                  stroke="var(--foreground)"
                   strokeWidth={2}
-                  fill="url(#elcRevFill)"
+                  dot={false}
+                  activeDot={{ r: 3.5 }}
                   isAnimationActive={false}
                 />
-                <Area
+                <Line
                   type="monotone"
                   dataKey="recovered"
-                  name="Recovered"
-                  stroke="#2f5e4e"
+                  stroke="var(--status-good)"
                   strokeWidth={1.75}
-                  fill="transparent"
+                  dot={false}
+                  activeDot={{ r: 3.5 }}
                   isAnimationActive={false}
                 />
-              </AreaChart>
+              </LineChart>
             </ResponsiveContainer>
           </div>
         </section>
 
-        {/* Order Status Breakdown */}
-        <section className="rounded-lg border border-border bg-card p-5">
-          <div className="pb-4">
-            <h3 className="text-sm font-semibold text-foreground">
-              Orders by Fulfillment Stage
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              Current snapshot across {state.orders.length} sample orders
-            </p>
+        <section className="rounded-lg border border-border bg-card p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-[15px] font-semibold text-foreground">
+              Order status summary
+            </h2>
+            <Link
+              href="/orders"
+              className="text-[12px] text-muted-foreground hover:text-foreground hover:underline"
+            >
+              All ({state.orders.length})
+            </Link>
           </div>
-          <div className="h-[260px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={orderStatusBreakdown} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                <XAxis
-                  dataKey="name"
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "var(--popover)",
-                    borderColor: "var(--border)",
-                    borderRadius: "8px",
-                    fontSize: "12px",
-                    color: "var(--popover-foreground)",
-                  }}
-                />
-                <Bar dataKey="count" name="Orders" fill="var(--primary)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="space-y-2.5">
+            {ORDER_STATUS_ORDER.map((item) => {
+              const count = statusCounts.get(item.status) ?? 0;
+              const pct = Math.round((count / totalOrderCount) * 100);
+              return (
+                <Link
+                  key={item.status}
+                  href={`/orders?status=${item.status}`}
+                  className="block group"
+                >
+                  <div className="mb-1 flex items-center justify-between text-[12.5px]">
+                    <span className="text-foreground group-hover:underline">
+                      {item.label}
+                    </span>
+                    <span className="tabular-nums text-muted-foreground">
+                      {count} <span className="text-[11px]">({pct}%)</span>
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className={cn("h-full rounded-full transition-all", item.bar)}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </section>
       </div>
 
-      {/* Bottom Operational Split: Recent Orders + Campaign & Activity */}
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        {/* Recent Orders Table */}
-        <section className="overflow-hidden rounded-lg border border-border bg-card">
-          <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
-            <h3 className="text-sm font-semibold text-foreground">
-              Recent Orders
-            </h3>
+      {/* Recent orders + Recent conversations */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <section className="overflow-hidden rounded-lg border border-border bg-card lg:col-span-2">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <h2 className="text-[15px] font-semibold text-foreground">
+              Recent orders
+            </h2>
             <Link
               href="/orders"
-              className="text-xs font-medium text-primary hover:underline"
+              className="text-[12.5px] font-medium text-muted-foreground hover:text-foreground"
             >
-              Manage all
+              View all
             </Link>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full text-left text-[13px]">
               <thead>
-                <tr className="border-b border-border bg-card-2 text-xs font-medium text-muted-foreground">
-                  <th className="px-5 py-2.5">Order</th>
-                  <th className="px-4 py-2.5">Customer</th>
-                  <th className="px-4 py-2.5">Amount</th>
-                  <th className="px-4 py-2.5">Status</th>
+                <tr className="border-b border-border bg-muted/40 text-[12px] font-medium text-muted-foreground">
+                  <th className="px-4 py-2">Order</th>
+                  <th className="px-4 py-2">Customer</th>
+                  <th className="px-4 py-2">Date</th>
+                  <th className="px-4 py-2">Status</th>
+                  <th className="px-4 py-2 text-right">Amount</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {state.orders.slice(0, 5).map((ord) => (
-                  <tr key={ord.id} className="transition-colors hover:bg-muted/40">
-                    <td className="px-5 py-3 font-medium tabular-nums text-foreground">
-                      {ord.orderNumber}
+                {recentOrders.map((order) => (
+                  <tr
+                    key={order.id}
+                    className="transition-colors hover:bg-muted/40"
+                  >
+                    <td className="whitespace-nowrap px-4 py-2.5 font-medium">
+                      <Link
+                        href={`/orders?q=${encodeURIComponent(order.orderNumber)}`}
+                        className="text-foreground hover:underline"
+                      >
+                        {order.orderNumber}
+                      </Link>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {ord.customerName}
+                    <td className="px-4 py-2.5 text-foreground">
+                      {order.customerName}
                     </td>
-                    <td className="px-4 py-3 font-medium tabular-nums text-foreground">
-                      {formatInr(ord.totalInr)}
+                    <td className="whitespace-nowrap px-4 py-2.5 text-muted-foreground">
+                      {formatShortDate(order.orderDate)}
                     </td>
-                    <td className="px-4 py-3">
-                      <OrderStatusBadge status={ord.status} />
+                    <td className="px-4 py-2.5">
+                      <OrderStatusBadge status={order.status} />
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-2.5 text-right font-medium tabular-nums text-foreground">
+                      {formatInr(order.totalInr)}
                     </td>
                   </tr>
                 ))}
@@ -367,91 +457,53 @@ export function OverviewView() {
           </div>
         </section>
 
-        {/* Campaign Performance & Activity */}
-        <section className="flex flex-col rounded-lg border border-border bg-card">
-          <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
-            <h3 className="text-sm font-semibold text-foreground">
-              Recent Activity &amp; Campaigns
-            </h3>
+        <section className="overflow-hidden rounded-lg border border-border bg-card">
+          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+            <h2 className="text-[15px] font-semibold text-foreground">
+              Recent conversations
+            </h2>
             <Link
-              href="/campaigns"
-              className="text-xs font-medium text-primary hover:underline"
+              href="/inbox"
+              className="text-[12.5px] font-medium text-muted-foreground hover:text-foreground"
             >
-              Campaigns
+              Open inbox
             </Link>
           </div>
           <div className="divide-y divide-border">
-            {state.campaigns.slice(0, 2).map((cmp) => {
-              const readPct = cmp.sentCount
-                ? Math.round((cmp.readCount / cmp.sentCount) * 100)
-                : 0;
-              return (
-                <div key={cmp.id} className="flex items-center justify-between gap-3 px-5 py-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {cmp.name}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {cmp.audienceSegment}
-                    </p>
+            {recentConversations.map((conv) => (
+              <Link
+                key={conv.id}
+                href={`/inbox?c=${encodeURIComponent(conv.id)}`}
+                className="block px-4 py-2.5 transition-colors hover:bg-muted/40"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    {conv.unreadCount > 0 && (
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-whatsapp" />
+                    )}
+                    <span
+                      className={cn(
+                        "truncate text-[13px]",
+                        conv.unreadCount > 0
+                          ? "font-semibold text-foreground"
+                          : "font-medium text-foreground",
+                      )}
+                    >
+                      {conv.customerName}
+                    </span>
                   </div>
-                  <div className="shrink-0 text-right tabular-nums">
-                    <p className="text-xs font-semibold text-foreground">
-                      {cmp.status === "scheduled" ? "Scheduled" : `${readPct}% read`}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {cmp.attributedRevenueInr > 0
-                        ? formatInr(cmp.attributedRevenueInr)
-                        : `${cmp.totalRecipients} queued`}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-            {state.auditLogs.slice(0, 3).map((log) => (
-              <div key={log.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-xs">
-                <div className="min-w-0">
-                  <span className="font-medium text-foreground">{log.actor}</span>{" "}
-                  <span className="text-muted-foreground">
-                    · {log.action.replaceAll("_", " ").toLowerCase()} ({log.resource})
+                  <span className="shrink-0 text-[11.5px] text-muted-foreground tabular-nums">
+                    {formatRelative(conv.lastMessageAt, now)}
                   </span>
                 </div>
-                <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-                  {new Date(log.timestamp).toLocaleDateString("en-IN", {
-                    day: "2-digit",
-                    month: "short",
-                  })}
-                </span>
-              </div>
+                <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">
+                  {conv.lastMessageText}
+                </p>
+              </Link>
             ))}
           </div>
         </section>
       </div>
-    </div>
-  );
-}
-
-function KpiCell({
-  label,
-  value,
-  sub,
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  sub: string;
-  icon: typeof TrendingUp;
-}) {
-  return (
-    <div className="flex flex-col gap-1 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-muted-foreground">{label}</span>
-        <Icon className="h-3.5 w-3.5 text-primary/80" />
-      </div>
-      <p className="text-xl font-semibold tracking-tight tabular-nums text-foreground">
-        {value}
-      </p>
-      <p className="truncate text-[11px] text-muted-foreground">{sub}</p>
     </div>
   );
 }

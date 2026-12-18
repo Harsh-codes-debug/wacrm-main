@@ -42,7 +42,7 @@ import { useTranslations } from "next-intl";
 // message keys under `Pipelines.page.defaultStages` so the seeded
 // stages come out in the UI language.
 const SPEC_DEFAULT_STAGES = [
-  { nameKey: "newLead", color: "#8c6325", position: 0 },
+  { nameKey: "newLead", color: "#52525b", position: 0 },
   { nameKey: "qualified", color: "#2554a5", position: 1 },
   { nameKey: "proposalSent", color: "#b45309", position: 2 },
   { nameKey: "negotiation", color: "#5b21b6", position: 3 },

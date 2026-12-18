@@ -12,7 +12,6 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { useDemo } from "@/lib/demo/demo-store";
-import { DemoDataTag } from "./status-badges";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -106,106 +105,99 @@ export function IntegrationsView() {
   };
 
   return (
-    <div className="mx-auto flex max-w-[1400px] flex-col gap-6">
-      <div>
-        <div className="flex items-center gap-2.5">
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
-            Integrations &amp; Webhooks
-          </h2>
-          {isDemo && <DemoDataTag />}
-        </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Connect the upcoming WordPress + WooCommerce storefront, Official Meta WhatsApp Cloud API, and optional AI provider.
-        </p>
-      </div>
+    <div className="mx-auto max-w-[1360px] space-y-5">
+      <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
+        Integrations
+      </h1>
 
-      {/* Status Cards Strip */}
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid gap-3 md:grid-cols-3">
         <div className="rounded-lg border border-border bg-card p-4">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
-              <ShoppingBag className="h-4 w-4 text-primary" />
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-foreground">
+              <ShoppingBag className="h-4 w-4 text-muted-foreground" />
               WooCommerce REST v3
             </span>
-            <span className="rounded-full border border-status-warning/30 bg-status-warning/10 px-2 py-0.5 text-[10px] font-medium text-status-warning">
+            <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
               Not connected
             </span>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Prepared for the proposed WordPress + WooCommerce redesign. Live elcolonia.in is not modified.
+          <p className="mt-2 text-[12.5px] text-muted-foreground">
+            Ready for the upcoming WordPress + WooCommerce storefront. Live elcolonia.in is untouched.
           </p>
         </div>
 
         <div className="rounded-lg border border-border bg-card p-4">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
-              <MessageSquare className="h-4 w-4 text-primary" />
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-foreground">
+              <MessageSquare className="h-4 w-4 text-muted-foreground" />
               WhatsApp Cloud API
             </span>
-            <span className="rounded-full border border-status-warning/30 bg-status-warning/10 px-2 py-0.5 text-[10px] font-medium text-status-warning">
-              {isDemo ? "Demo / Disabled" : "Setup pending"}
+            <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+              {isDemo ? "Disabled in demo" : "Setup pending"}
             </span>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Official Meta Business Platform integration only — HMAC-SHA256 verified webhooks.
+          <p className="mt-2 text-[12.5px] text-muted-foreground">
+            Official Meta Business Platform API with HMAC-SHA256 webhook verification.
           </p>
         </div>
 
         <div className="rounded-lg border border-border bg-card p-4">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
-              <Bot className="h-4 w-4 text-primary" />
-              AI Provider (Optional)
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[13.5px] font-semibold text-foreground">
+              <Bot className="h-4 w-4 text-muted-foreground" />
+              AI Provider
             </span>
-            <span className="rounded-full border border-border bg-card-2 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+            <span className="rounded-md border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
               {state.settings.aiProvider === "none" ? "Offline simulator" : state.settings.aiProvider}
             </span>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Bring your own OpenAI, Anthropic, or compatible key — encrypted server-side with AES-256-GCM.
+          <p className="mt-2 text-[12.5px] text-muted-foreground">
+            Optional OpenAI, Anthropic, or compatible key encrypted server-side with AES-256-GCM.
           </p>
         </div>
       </section>
 
-      {/* WooCommerce Connection Form */}
-      <section className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+      <section className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
         <form
           onSubmit={handleSaveWoo}
           className="space-y-4 rounded-lg border border-border bg-card p-5"
         >
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-semibold text-foreground">
-                WooCommerce API Configuration
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Credentials are encrypted at rest on the server and never exposed to the browser.
+              <h2 className="text-[14px] font-semibold text-foreground">
+                WooCommerce API configuration
+              </h2>
+              <p className="text-[12px] text-muted-foreground">
+                Keys are encrypted server-side and never exposed to client code.
               </p>
             </div>
             <KeyRound className="h-4 w-4 text-muted-foreground" />
           </div>
 
-          <div className="space-y-1.5">
-            <Label>Store URL (HTTPS required)</Label>
+          <div className="space-y-1">
+            <Label htmlFor="woo-url">Store URL (HTTPS)</Label>
             <Input
+              id="woo-url"
               value={storeUrl}
               onChange={(e) => setStoreUrl(e.target.value)}
               placeholder="https://elcolonia.in"
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label>Consumer Key (ck_...)</Label>
+            <div className="space-y-1">
+              <Label htmlFor="woo-ck">Consumer key</Label>
               <Input
+                id="woo-ck"
                 type="password"
                 value={consumerKey}
                 onChange={(e) => setConsumerKey(e.target.value)}
                 placeholder="ck_••••••••••••••••"
               />
             </div>
-            <div className="space-y-1.5">
-              <Label>Consumer Secret (cs_...)</Label>
+            <div className="space-y-1">
+              <Label htmlFor="woo-cs">Consumer secret</Label>
               <Input
+                id="woo-cs"
                 type="password"
                 value={consumerSecret}
                 onChange={(e) => setConsumerSecret(e.target.value)}
@@ -213,28 +205,29 @@ export function IntegrationsView() {
               />
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label>Webhook Secret (X-WC-Webhook-Signature)</Label>
+          <div className="space-y-1">
+            <Label htmlFor="woo-wh">Webhook secret</Label>
             <Input
+              id="woo-wh"
               type="password"
               value={webhookSecret}
               onChange={(e) => setWebhookSecret(e.target.value)}
-              placeholder="Random HMAC signing secret"
+              placeholder="HMAC signing secret"
             />
           </div>
 
           <div className="grid gap-2 border-t border-border pt-3 sm:grid-cols-2">
             {(
               [
-                ["woocommerceAutoSyncOrders", "Sync Orders & Statuses"],
-                ["woocommerceAutoSyncProducts", "Sync Products"],
-                ["woocommerceAutoSyncCustomers", "Sync Customers"],
-                ["woocommerceAutoSyncInventory", "Sync Inventory"],
+                ["woocommerceAutoSyncOrders", "Sync orders & statuses"],
+                ["woocommerceAutoSyncProducts", "Sync products"],
+                ["woocommerceAutoSyncCustomers", "Sync customers"],
+                ["woocommerceAutoSyncInventory", "Sync inventory"],
               ] as const
             ).map(([key, label]) => (
               <label
                 key={key}
-                className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-xs text-foreground"
+                className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-[12.5px] text-foreground"
               >
                 <span>{label}</span>
                 <Switch
@@ -245,60 +238,60 @@ export function IntegrationsView() {
             ))}
           </div>
 
-          <div className="flex flex-wrap gap-2 pt-1">
-            <Button type="submit" disabled={saving}>
-              {saving ? "Saving..." : isDemo ? "Save Demo Preview" : "Save Encrypted Keys"}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm" disabled={saving}>
+              {saving ? "Saving…" : isDemo ? "Save preview" : "Save encrypted keys"}
             </Button>
-            <Button type="button" variant="outline" onClick={handleTestWoo}>
-              Test Connection
+            <Button type="button" variant="outline" size="sm" onClick={handleTestWoo}>
+              Test connection
             </Button>
           </div>
         </form>
 
-        {/* Sync Controls & Endpoints */}
         <div className="space-y-4">
-          <section className="rounded-lg border border-border bg-card p-5">
-            <h3 className="text-sm font-semibold text-foreground">
-              Manual Sync Triggers
-            </h3>
-            <p className="mt-1 text-xs text-muted-foreground">
+          <section className="rounded-lg border border-border bg-card p-4">
+            <h2 className="text-[14px] font-semibold text-foreground">
+              Manual sync triggers
+            </h2>
+            <p className="mt-1 text-[12px] text-muted-foreground">
               {isDemo
-                ? "Runs simulated log entries only in Demo Mode."
-                : "Pulls up to 50 recent records from WooCommerce REST API v3."}
+                ? "Creates simulated log entries only in Demo Mode."
+                : "Fetches up to 50 recent records from WooCommerce REST API v3."}
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               {(["customers", "products", "orders", "inventory"] as const).map(
                 (entity) => (
                   <Button
                     key={entity}
+                    type="button"
                     variant="outline"
                     size="sm"
                     onClick={() => handleSync(entity)}
                     className="justify-start capitalize"
                   >
-                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                    Sync {entity}
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    {entity}
                   </Button>
                 ),
               )}
             </div>
           </section>
 
-          <section className="rounded-lg border border-border bg-card p-5">
-            <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+          <section className="rounded-lg border border-border bg-card p-4">
+            <h2 className="flex items-center gap-1.5 text-[14px] font-semibold text-foreground">
               <ShieldCheck className="h-4 w-4 text-status-good" />
-              Webhook Receiver Endpoints
-            </h3>
-            <div className="mt-3 space-y-2 text-xs">
+              Webhook endpoints
+            </h2>
+            <div className="mt-3 space-y-2.5 text-[12px]">
               <div>
-                <p className="text-muted-foreground">WooCommerce Webhook URL</p>
-                <code className="mt-0.5 block overflow-x-auto rounded border border-border bg-card-2 px-2 py-1.5 text-[11px]">
+                <p className="text-muted-foreground">WooCommerce webhook URL</p>
+                <code className="mt-1 block overflow-x-auto rounded border border-border bg-muted/60 px-2.5 py-1.5 font-mono text-[11.5px]">
                   /api/woocommerce/webhook?accountId=&lt;YOUR_ACCOUNT_ID&gt;
                 </code>
               </div>
               <div>
-                <p className="text-muted-foreground">WhatsApp Cloud Webhook URL</p>
-                <code className="mt-0.5 block overflow-x-auto rounded border border-border bg-card-2 px-2 py-1.5 text-[11px]">
+                <p className="text-muted-foreground">WhatsApp Cloud webhook URL</p>
+                <code className="mt-1 block overflow-x-auto rounded border border-border bg-muted/60 px-2.5 py-1.5 font-mono text-[11.5px]">
                   /api/whatsapp/webhook
                 </code>
               </div>
@@ -307,22 +300,21 @@ export function IntegrationsView() {
         </div>
       </section>
 
-      {/* Logs Split */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <section className="overflow-hidden rounded-lg border border-border bg-card">
-          <div className="border-b border-border bg-card-2 px-4 py-3 text-sm font-semibold text-foreground">
-            Synchronization Logs
+          <div className="border-b border-border bg-muted/40 px-4 py-2.5 text-[13px] font-semibold text-foreground">
+            Synchronization logs
           </div>
           <div className="divide-y divide-border">
             {state.syncLogs.slice(0, 6).map((log) => (
-              <div key={log.id} className="flex items-start justify-between gap-3 px-4 py-3 text-xs">
+              <div key={log.id} className="flex items-start justify-between gap-3 px-4 py-2.5 text-[12.5px]">
                 <div>
                   <p className="font-medium capitalize text-foreground">
                     {log.entity} ({log.status}) · {log.recordsProcessed} records
                   </p>
                   <p className="mt-0.5 text-muted-foreground">{log.message}</p>
                 </div>
-                <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
+                <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
                   {new Date(log.timestamp).toLocaleTimeString("en-IN", {
                     hour: "2-digit",
                     minute: "2-digit",
@@ -334,25 +326,25 @@ export function IntegrationsView() {
         </section>
 
         <section className="overflow-hidden rounded-lg border border-border bg-card">
-          <div className="border-b border-border bg-card-2 px-4 py-3 text-sm font-semibold text-foreground">
-            Recent Webhook Events (Idempotency Protected)
+          <div className="border-b border-border bg-muted/40 px-4 py-2.5 text-[13px] font-semibold text-foreground">
+            Recent webhook events
           </div>
           <div className="divide-y divide-border">
             {state.webhookEvents.slice(0, 6).map((ev) => (
-              <div key={ev.id} className="flex items-start justify-between gap-3 px-4 py-3 text-xs">
+              <div key={ev.id} className="flex items-start justify-between gap-3 px-4 py-2.5 text-[12.5px]">
                 <div>
                   <p className="flex items-center gap-1.5 font-medium text-foreground">
                     <CheckCircle2 className="h-3.5 w-3.5 text-status-good" />
-                    <span className="font-mono">{ev.topic}</span>
+                    <span className="font-mono text-[12px]">{ev.topic}</span>
                     {ev.duplicate && (
-                      <span className="rounded bg-status-warning/15 px-1.5 py-0.5 text-[10px] text-status-warning">
+                      <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10.5px] text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
                         Duplicate ignored
                       </span>
                     )}
                   </p>
                   <p className="mt-0.5 text-muted-foreground">{ev.summary}</p>
                 </div>
-                <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
                   {ev.source}
                 </span>
               </div>

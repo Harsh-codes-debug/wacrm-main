@@ -1,23 +1,10 @@
-/**
- * Single source of truth for the color-theme catalog.
- * Defaults to El Colonia's signature Antique Gold + Warm Alabaster palette
- * derived directly from https://elcolonia.in/.
- */
-
-export const THEME_IDS = [
-  "elcolonia",
-  "emerald",
-  "cobalt",
-  "amber",
-  "rose",
-  "violet",
-] as const;
+export const THEME_IDS = ["neutral", "emerald", "blue", "slate"] as const;
 
 export type ThemeId = (typeof THEME_IDS)[number];
 
-export const DEFAULT_THEME: ThemeId = "elcolonia";
+export const DEFAULT_THEME: ThemeId = "neutral";
 
-export const STORAGE_KEY = "elcolonia.theme";
+export const STORAGE_KEY = "elcolonia.crm.theme.v2";
 
 export const MODES = ["light", "dark"] as const;
 
@@ -25,7 +12,7 @@ export type Mode = (typeof MODES)[number];
 
 export const DEFAULT_MODE: Mode = "light";
 
-export const MODE_STORAGE_KEY = "elcolonia.mode";
+export const MODE_STORAGE_KEY = "elcolonia.crm.mode.v2";
 
 export function isMode(value: unknown): value is Mode {
   return (
@@ -42,40 +29,28 @@ export interface ThemeMeta {
 
 export const THEMES: ReadonlyArray<ThemeMeta> = [
   {
-    id: "elcolonia",
-    name: "Antique Gold",
-    tagline: "El Colonia signature — burnished gold, warm ivory, deep espresso.",
-    swatch: "#8c6325",
+    id: "neutral",
+    name: "Charcoal",
+    tagline: "Default neutral zinc palette for comfortable daily use.",
+    swatch: "#18181B",
   },
   {
     id: "emerald",
-    name: "Heritage Emerald",
-    tagline: "Jewellery-inspired deep green, calm and crisp for messaging.",
-    swatch: "#116b44",
+    name: "WhatsApp Green",
+    tagline: "Subtle green accent aligned with messaging workflows.",
+    swatch: "#16A34A",
   },
   {
-    id: "cobalt",
-    name: "Cobalt",
-    tagline: "Clean commerce blue for teams preferring neutral contrast.",
-    swatch: "#2554a5",
+    id: "blue",
+    name: "Blue",
+    tagline: "Clean enterprise blue for actions and active states.",
+    swatch: "#2563EB",
   },
   {
-    id: "amber",
-    name: "Amber",
-    tagline: "Warm brass tone for festive campaigns and storefront alerts.",
-    swatch: "#b45309",
-  },
-  {
-    id: "rose",
-    name: "Rosewood",
-    tagline: "Deep bridal crimson accent inspired by Indian occasionwear.",
-    swatch: "#9f1239",
-  },
-  {
-    id: "violet",
-    name: "Plum",
-    tagline: "Classic muted violet alternative.",
-    swatch: "#5b21b6",
+    id: "slate",
+    name: "Slate",
+    tagline: "Cool muted gray-blue alternative.",
+    swatch: "#334155",
   },
 ];
 

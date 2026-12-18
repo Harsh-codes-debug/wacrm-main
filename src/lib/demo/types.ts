@@ -123,6 +123,7 @@ export interface EcAbandonedCart {
   lastReminderAt: string | null;
   abandonedAt: string;
   recoveredOrderNumber: string | null;
+  recoveredAt?: string | null;
   consentStatus: EcConsentStatus;
 }
 
@@ -168,6 +169,7 @@ export interface EcAutomationWorkflow {
   enabled: boolean;
   requiresOptIn: boolean;
   executionCount: number;
+  failedCount?: number;
   lastRunAt: string | null;
   lastTestResult?: string | null;
 }
