@@ -62,7 +62,7 @@ export async function middleware(request: NextRequest) {
     if (
       (pathname.startsWith('/api/whatsapp/') && !pathname.includes('/webhook')) ||
       (pathname.startsWith('/api/woocommerce/') && !pathname.includes('/webhook')) ||
-      (pathname.startsWith('/api/workflows/') &&
+      ((pathname === '/api/workflows' || pathname.startsWith('/api/workflows/')) &&
         !pathname.includes('/webhook/') &&
         pathname !== '/api/workflows/cron') ||
       pathname.startsWith('/api/integrations')
