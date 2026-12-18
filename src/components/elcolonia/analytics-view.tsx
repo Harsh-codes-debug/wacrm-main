@@ -153,7 +153,7 @@ export function AnalyticsView() {
                   tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
                 />
                 <Tooltip formatter={(v) => formatInr(Number(v ?? 0))} />
-                <Bar dataKey="revenue" fill="var(--primary)" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="revenue" fill="var(--primary)" radius={[0, 4, 4, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>

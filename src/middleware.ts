@@ -1,19 +1,61 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+const SUPABASE_AUTH_FETCH_TIMEOUT_MS = 4000
+
+const fetchWithTimeout: typeof fetch = (input, init) => {
+  const timeoutSignal = AbortSignal.timeout(SUPABASE_AUTH_FETCH_TIMEOUT_MS)
+  const signal = init?.signal
+    ? AbortSignal.any([init.signal, timeoutSignal])
+    : timeoutSignal
+  return fetch(input, { ...init, signal })
+}
+
 export async function middleware(request: NextRequest) {
+  const pathname = request.nextUrl.pathname
+
+  // Static/utility routes that never require Supabase session validation.
+  if (
+    pathname === '/icon' ||
+    pathname === '/api/demo/enter' ||
+    pathname === '/api/demo/exit'
+  ) {
+    return NextResponse.next({ request })
+  }
+
+  // Isolated client Demo Mode only lets the UI shell render fictional
+  // browser-local sample data when explicitly enabled by env var.
+  // API routes remain strictly authenticated regardless of this cookie.
+  // Returning early avoids stalling every page transition on Supabase
+  // auth lookups when running an offline demo or when Supabase is paused.
+  const isDemoPreview =
+    process.env.NEXT_PUBLIC_DEMO_MODE === 'true' &&
+    request.cookies.get('elcolonia_demo')?.value === '1'
+  if (
+    isDemoPreview &&
+    !pathname.startsWith('/api/') &&
+    pathname !== '/login' &&
+    pathname !== '/signup' &&
+    pathname !== '/forgot-password'
+  ) {
+    return NextResponse.next({ request })
+  }
+
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      global: {
+        fetch: fetchWithTimeout,
+      },
       cookies: {
         getAll() {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
           supabaseResponse = NextResponse.next({ request })
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
@@ -23,18 +65,27 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  const { data: { user } } = await supabase.auth.getUser()
+  let user = null
+  let raceTimer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const authResult = await Promise.race([
+      supabase.auth.getUser(),
+      new Promise<never>((_, reject) => {
+        raceTimer = setTimeout(
+          () => reject(new Error('Supabase auth check timed out')),
+          2500,
+        )
+      }),
+    ])
+    user = authResult.data.user
+  } catch {
+    // Network timeout or paused Supabase project — treat as unauthenticated
+    // so /login and protected routes respond promptly instead of stalling 26s+.
+    user = null
+  } finally {
+    if (raceTimer) clearTimeout(raceTimer)
+  }
 
-  // getUser() transparently refreshes an expired access token, which
-  // ROTATES the refresh token and writes the new cookies onto
-  // `supabaseResponse` via setAll() above. Any response we return in
-  // place of `supabaseResponse` (every redirect / JSON branch below)
-  // is a fresh object that does NOT carry those Set-Cookie headers, so
-  // the rotated token never reaches the browser. The next request then
-  // replays the old, now-consumed refresh token, the refresh fails, and
-  // the session wedges — the user gets a broken reload after idling and
-  // can only recover by manually clearing cookies (issue #288). Copy the
-  // refreshed cookies onto whatever response we hand back to fix that.
   const withRefreshedCookies = <T extends NextResponse>(response: T): T => {
     supabaseResponse.cookies.getAll().forEach((cookie) => {
       response.cookies.set(cookie)
@@ -43,22 +94,16 @@ export async function middleware(request: NextRequest) {
   }
 
   // Auth pages - redirect to dashboard if already logged in.
-  // Exception: when an invite token is in the query string we
-  // send the already-signed-in user to /join/<token> instead so
-  // they can accept the invitation in one click. Without this,
-  // a forwarded invite link to someone who's already signed in
-  // would silently drop them on /dashboard.
   if (user && (
-    request.nextUrl.pathname === '/login' ||
-    request.nextUrl.pathname === '/signup' ||
-    request.nextUrl.pathname === '/forgot-password'
+    pathname === '/login' ||
+    pathname === '/signup' ||
+    pathname === '/forgot-password'
   )) {
     const url = request.nextUrl.clone()
     const inviteToken = request.nextUrl.searchParams.get('invite')
     if (
       inviteToken &&
-      (request.nextUrl.pathname === '/login' ||
-        request.nextUrl.pathname === '/signup')
+      (pathname === '/login' || pathname === '/signup')
     ) {
       url.pathname = `/join/${encodeURIComponent(inviteToken)}`
       url.search = ''
@@ -93,21 +138,15 @@ export async function middleware(request: NextRequest) {
     '/notifications',
     '/settings',
   ]
-  // Isolated client Demo Mode only lets the UI shell render fictional
-  // browser-local sample data when explicitly enabled by env var.
-  // API routes remain strictly authenticated regardless of this cookie.
-  const isDemoPreview =
-    process.env.NEXT_PUBLIC_DEMO_MODE === 'true' &&
-    request.cookies.get('elcolonia_demo')?.value === '1'
-  if (!user && !isDemoPreview && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
+  if (!user && !isDemoPreview && protectedPaths.some(path => pathname.startsWith(path))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return withRefreshedCookies(NextResponse.redirect(url))
   }
 
   // API routes that need auth (not webhooks)
-  if (!user && request.nextUrl.pathname.startsWith('/api/whatsapp/') &&
-      !request.nextUrl.pathname.includes('/webhook')) {
+  if (!user && pathname.startsWith('/api/whatsapp/') &&
+      !pathname.includes('/webhook')) {
     return withRefreshedCookies(
       NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     )

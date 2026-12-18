@@ -262,6 +262,7 @@ export function OverviewView() {
                   stroke="#a67c2e"
                   strokeWidth={2}
                   fill="url(#elcRevFill)"
+                  isAnimationActive={false}
                 />
                 <Area
                   type="monotone"
@@ -270,6 +271,7 @@ export function OverviewView() {
                   stroke="#2f5e4e"
                   strokeWidth={1.75}
                   fill="transparent"
+                  isAnimationActive={false}
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -311,7 +313,7 @@ export function OverviewView() {
                     color: "var(--popover-foreground)",
                   }}
                 />
-                <Bar dataKey="count" name="Orders" fill="var(--primary)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" name="Orders" fill="var(--primary)" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>

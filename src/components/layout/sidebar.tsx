@@ -92,7 +92,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const pathname = usePathname();
   const { isDemo, state: demoState, exitDemo } = useDemo();
   const { profile, signOut } = useAuth();
-  const liveUnread = useTotalUnread();
+  const liveUnread = useTotalUnread(!isDemo);
 
   const demoUnread = demoState.conversations.reduce(
     (sum, c) => sum + c.unreadCount,
