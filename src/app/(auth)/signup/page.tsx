@@ -45,7 +45,6 @@ function SignupPageInner() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
-  const supabase = createClient();
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,7 +60,16 @@ function SignupPageInner() {
       return;
     }
 
+    if (
+      !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+      !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    ) {
+      setError("Live account creation is not configured on this demo deployment. Use Explore Demo Mode on the Sign in page.");
+      return;
+    }
+
     setLoading(true);
+    const supabase = createClient();
 
     // Always name our own origin as the place the confirmation link
     // returns to. Previously this was left unset unless an invite was

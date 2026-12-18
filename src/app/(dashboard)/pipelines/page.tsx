@@ -29,6 +29,8 @@ import { toast } from "sonner";
 import { useCan } from "@/hooks/use-can";
 import { useAuth } from "@/hooks/use-auth";
 import { GatedButton } from "@/components/ui/gated-button";
+import { useDemo } from "@/lib/demo/demo-store";
+import { OrdersView } from "@/components/elcolonia/orders-view";
 import { useTranslations } from "next-intl";
 
 // Pipeline creation is admin-class (settings-tier write under
@@ -48,6 +50,12 @@ const SPEC_DEFAULT_STAGES = [
 ] as const;
 
 export default function PipelinesPage() {
+  const { isDemo } = useDemo();
+  if (isDemo) return <OrdersView />;
+  return <PipelinesPageLive />;
+}
+
+function PipelinesPageLive() {
   const t = useTranslations("Pipelines.page");
   const tGate = useTranslations("GatedButton");
   const supabase = createClient();
