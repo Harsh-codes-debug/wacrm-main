@@ -42,6 +42,8 @@ import {
 } from "@/components/ui/dialog"
 import { AUTOMATION_TEMPLATES, type TemplateSlug } from "@/lib/automations/templates"
 import { triggerMeta, formatRelative, isKnownTrigger } from "@/lib/automations/trigger-meta"
+import { useDemo } from "@/lib/demo/demo-store"
+import { AutomationsCommerceView } from "@/components/elcolonia/automations-view"
 import { cn } from "@/lib/utils"
 
 const TEMPLATE_ORDER: TemplateSlug[] = [
@@ -59,6 +61,12 @@ const TEMPLATE_ICON: Record<TemplateSlug, typeof Zap> = {
 }
 
 export default function AutomationsPage() {
+  const { isDemo } = useDemo()
+  if (isDemo) return <AutomationsCommerceView />
+  return <AutomationsPageLive />
+}
+
+function AutomationsPageLive() {
   const router = useRouter()
   const canCreate = useCan("send-messages")
   const t = useTranslations("Automations.list")

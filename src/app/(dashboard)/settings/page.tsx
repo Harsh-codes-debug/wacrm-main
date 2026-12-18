@@ -19,6 +19,8 @@ import { DealsSettings } from '@/components/settings/deals-settings';
 import { InboxSettings } from '@/components/settings/inbox-settings';
 import { MembersTab } from '@/components/settings/members-tab';
 import { ApiKeysSettings } from '@/components/settings/api-keys-settings';
+import { useDemo } from '@/lib/demo/demo-store';
+import { SettingsDemoView } from '@/components/elcolonia/settings-demo-view';
 import {
   resolveSection,
   type SettingsSection,
@@ -33,6 +35,8 @@ import {
 // navigate away. Mirror the login/signup split: a thin wrapper supplies
 // the boundary; the inner component reads the query string.
 export default function SettingsPage() {
+  const { isDemo } = useDemo();
+  if (isDemo) return <SettingsDemoView />;
   return (
     <Suspense fallback={null}>
       <SettingsPageInner />

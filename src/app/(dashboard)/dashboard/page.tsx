@@ -29,12 +29,16 @@ import { OverviewHeader } from '@/components/dashboard/overview-header'
 import { PipelineCard } from '@/components/dashboard/pipeline-card'
 import { ReplyQueueCard } from '@/components/dashboard/reply-queue-card'
 import { SetupChecklist } from '@/components/dashboard/setup-checklist'
+import { useDemo } from '@/lib/demo/demo-store'
+import { OverviewView } from '@/components/elcolonia/overview-view'
 import { TeamCard } from '@/components/dashboard/team-card'
 
 const POLL_MS = 60_000
 const REALTIME_DEBOUNCE_MS = 2_000
 
 export default function DashboardPage() {
+  const { isDemo } = useDemo()
+  if (isDemo) return <OverviewView />
   return (
     <Suspense fallback={null}>
       <DashboardPageInner />

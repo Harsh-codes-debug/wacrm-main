@@ -61,6 +61,8 @@ import {
   contactSearchFilter,
   contactSearchPattern,
 } from '@/lib/contacts/search-filter';
+import { useDemo } from '@/lib/demo/demo-store';
+import { CustomersDemoView } from '@/components/elcolonia/customers-view';
 import { pageAfterRangeError, pageAfterShrink } from '@/lib/contacts/page-bounds';
 
 const PAGE_SIZE = 25;
@@ -70,6 +72,12 @@ interface ContactWithTags extends Contact {
 }
 
 export default function ContactsPage() {
+  const { isDemo } = useDemo();
+  if (isDemo) return <CustomersDemoView />;
+  return <ContactsPageLive />;
+}
+
+function ContactsPageLive() {
   const t = useTranslations('Contacts.page');
   const tGate = useTranslations('GatedButton');
   const supabase = createClient();

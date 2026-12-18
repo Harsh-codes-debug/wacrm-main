@@ -15,8 +15,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { MessageSquare, CheckCircle, UsersRound } from "lucide-react";
-import { EdnexLogoMark } from "@/components/layout/ednex-logo";
+import { CheckCircle } from "lucide-react";
+import { ElColoniaLogoMark } from "@/components/layout/elcolonia-logo";
 
 // `useSearchParams` opts the component out of static prerendering
 // unless wrapped in Suspense — same pattern as /login.
@@ -145,15 +145,15 @@ function SignupPageInner() {
       <Card className="w-full max-w-md border-border bg-card">
         <CardHeader className="items-center text-center">
           <div className="mb-3 flex flex-col items-center">
-            <EdnexLogoMark className="h-12 w-12 shadow-lg shadow-indigo-500/25" />
-            <div className="mt-2 text-xs font-semibold uppercase tracking-widest text-indigo-500">
-              Ednex Academy
+            <ElColoniaLogoMark className="h-11 w-11" />
+            <div className="mt-2.5 font-serif text-lg font-semibold tracking-[0.14em] text-foreground">
+              ELCOLONIA
             </div>
-            <div className="text-[10px] text-muted-foreground tracking-wider uppercase">
-              Learn • Innovate • Excel
+            <div className="text-[11px] font-medium tracking-[0.06em] text-muted-foreground">
+              Commerce CRM
             </div>
           </div>
-          <CardTitle className="text-xl text-foreground font-semibold">
+          <CardTitle className="text-xl font-semibold text-foreground">
             {inviteToken ? t("titleJoin") : t("title")}
           </CardTitle>
           <CardDescription className="text-muted-foreground">

@@ -4,7 +4,9 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { ArrowRight, FlaskConical } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { isDemoModeEnabledByEnv } from "@/lib/demo/mode";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,14 +17,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { MessageSquare, UsersRound } from "lucide-react";
-import { EdnexLogoMark } from "@/components/layout/ednex-logo";
+import { ElColoniaLogoMark } from "@/components/layout/elcolonia-logo";
 
-// `useSearchParams` opts the component out of static prerendering
-// unless it sits under a Suspense boundary. We split the form into
-// a child component so the outer page can prerender the chrome
-// (background, card frame) while the form hydrates with the query
-// string on the client.
 export default function LoginPage() {
   return (
     <Suspense fallback={null}>
@@ -33,13 +29,8 @@ export default function LoginPage() {
 
 function LoginPageInner() {
   const searchParams = useSearchParams();
-  // Forwarded from `/join/<token>` when the visitor already has an
-  // account. After a successful sign-in we send them to the join
-  // page to accept rather than to /dashboard.
   const inviteToken = searchParams.get("invite");
   const t = useTranslations("LoginPage");
-  // Set by /auth/callback when an emailed link (confirmation, password
-  // reset) could not be turned into a session — see src/lib/auth/callback.ts.
   const linkError = searchParams.get("error");
   const linkErrorMessage =
     linkError === "link_expired"
@@ -52,134 +43,191 @@ function LoginPageInner() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const supabase = createClient();
+  const [demoLoading, setDemoLoading] = useState(false);
+  const demoAvailable = isDemoModeEnabledByEnv();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
+    const supabase = createClient();
 
-    const { error } = await supabase.auth.signInWithPassword({
+    const { error: authErr } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
-    if (error) {
-      setError(error.message);
+    if (authErr) {
+      setError(authErr.message);
       setLoading(false);
       return;
     }
 
-    // Full-page navigation (not router.push) so the browser issues a
-    // fresh top-level request that carries the just-written Supabase
-    // auth cookies to the middleware gating /dashboard. A soft
-    // client-side navigation can reach the protected route before the
-    // server observes the new session, so the middleware bounces it
-    // back to /login — which looks like the page "just refreshing"
-    // instead of signing in (issue #365). Mirrors the deliberate full
-    // reload the invite-accept flow already uses in join/[token].
     const destination = inviteToken
       ? `/join/${encodeURIComponent(inviteToken)}`
       : "/dashboard";
     window.location.href = destination;
   };
 
+  const handleEnterDemo = async () => {
+    setError(null);
+    setDemoLoading(true);
+    try {
+      const res = await fetch("/api/demo/enter", { method: "POST" });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error || "Demo mode is not available.");
+      }
+      window.location.href = "/dashboard";
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not enter Demo Mode.");
+      setDemoLoading(false);
+    }
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <Card className="w-full max-w-md border-border bg-card">
-        <CardHeader className="items-center text-center">
-          <div className="mb-3 flex flex-col items-center">
-            <EdnexLogoMark className="h-12 w-12 shadow-lg shadow-indigo-500/25" />
-            <div className="mt-2 text-xs font-semibold uppercase tracking-widest text-indigo-500">
-              Ednex Academy
-            </div>
-            <div className="text-[10px] text-muted-foreground tracking-wider uppercase">
-              Learn • Innovate • Excel
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-10">
+      <div className="grid w-full max-w-4xl overflow-hidden rounded-xl border border-border bg-card shadow-sm lg:grid-cols-[1.05fr_1fr]">
+        {/* Editorial Brand Panel */}
+        <div className="flex flex-col justify-between border-b border-border bg-[#18130e] p-8 text-[#fbf4e9] lg:border-r lg:border-b-0 lg:p-10">
+          <div className="flex items-center gap-3">
+            <ElColoniaLogoMark className="h-10 w-10 border-[#a67c2e]/50" />
+            <div>
+              <p className="font-serif text-xl font-semibold tracking-[0.16em] text-[#fbf4e9]">
+                ELCOLONIA
+              </p>
+              <p className="text-xs tracking-[0.08em] text-[#dfbd76]">
+                Commerce CRM
+              </p>
             </div>
           </div>
-          <CardTitle className="text-xl text-foreground font-semibold">
-            {inviteToken ? t('titleAccept') : t('titleWelcome')}
-          </CardTitle>
-          <CardDescription className="text-muted-foreground">
-            {inviteToken
-              ? t('descAccept')
-              : t('descWelcome')}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleLogin} className="flex flex-col gap-4">
-            {linkErrorMessage && !error && (
-              <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
-                {linkErrorMessage}
-              </div>
-            )}
-            {error && (
-              <div className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-                {error}
+
+          <div className="my-8 lg:my-0">
+            <h1 className="font-serif text-3xl font-semibold leading-tight text-[#fbf4e9] sm:text-4xl">
+              Exquisite Indian Jewellery &amp; Attars
+            </h1>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-[#d7cfc2]">
+              Unified customer care, WhatsApp Business automation, order tracking,
+              abandoned cart recovery, and WooCommerce sync readiness built for
+              El Colonia.
+            </p>
+          </div>
+
+          <div className="border-t border-[#342b21] pt-5 text-xs text-[#aba194]">
+            <p>Elcolonia Shan Private Limited · New Delhi</p>
+            <p className="mt-1">Official storefront: elcolonia.in</p>
+          </div>
+        </div>
+
+        {/* Auth Form Panel */}
+        <Card className="rounded-none border-0 bg-card shadow-none">
+          <CardHeader className="px-6 pt-8 pb-4 sm:px-8">
+            <CardTitle className="text-xl font-semibold text-foreground">
+              {inviteToken ? t("titleAccept") : t("titleWelcome")}
+            </CardTitle>
+            <CardDescription className="text-muted-foreground">
+              {inviteToken ? t("descAccept") : "Sign in to your El Colonia workspace"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="px-6 pb-8 sm:px-8">
+            {demoAvailable && !inviteToken && (
+              <div className="mb-5 rounded-lg border border-primary/25 bg-primary-soft p-3.5">
+                <div className="flex items-start gap-2.5">
+                  <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-foreground">
+                      Client Presentation Preview
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                      Explore sample orders, carts, automations, and inbox with fictional data. Outbound messaging is disabled.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={demoLoading}
+                      onClick={handleEnterDemo}
+                      className="mt-2.5 h-8 border-primary/40 bg-card text-xs font-medium text-primary hover:bg-primary-soft-2"
+                    >
+                      {demoLoading ? "Opening Demo..." : "Explore Demo Mode"}
+                      <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
               </div>
             )}
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="email" className="text-muted-foreground">
-                {t('emailLabel')}
-              </Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder={t('emailPlaceholder')}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
-              />
-            </div>
+            <form onSubmit={handleLogin} className="flex flex-col gap-4">
+              {linkErrorMessage && !error && (
+                <div className="rounded-md border border-status-warning/30 bg-status-warning/10 px-3.5 py-2.5 text-xs text-status-warning">
+                  {linkErrorMessage}
+                </div>
+              )}
+              {error && (
+                <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+                  {error}
+                </div>
+              )}
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="password" className="text-muted-foreground">
-                {t('passwordLabel')}
-              </Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder={t('passwordPlaceholder')}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
-              />
-              {/* Below the input so Tab goes email -> password -> link. */}
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="email" className="text-foreground">
+                  {t("emailLabel")}
+                </Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="name@elcolonia.in"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  className="bg-background"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password" className="text-foreground">
+                    {t("passwordLabel")}
+                  </Label>
+                  <Link
+                    href="/forgot-password"
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    {t("forgotPassword")}
+                  </Link>
+                </div>
+                <Input
+                  id="password"
+                  type="password"
+                  placeholder={t("passwordPlaceholder")}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  className="bg-background"
+                />
+              </div>
+
+              <Button type="submit" disabled={loading} className="mt-1 w-full">
+                {loading ? t("signingIn") : t("signIn")}
+              </Button>
+            </form>
+
+            <p className="mt-6 text-center text-xs text-muted-foreground">
+              {t("noAccount")}{" "}
               <Link
-                href="/forgot-password"
-                className="self-end text-sm text-primary hover:text-primary/80"
+                href={
+                  inviteToken
+                    ? `/signup?invite=${encodeURIComponent(inviteToken)}`
+                    : "/signup"
+                }
+                className="font-medium text-primary hover:underline"
               >
-                {t('forgotPassword')}
+                {t("createAccount")}
               </Link>
-            </div>
-
-            <Button
-              type="submit"
-              disabled={loading}
-              className="mt-2 h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-            >
-              {loading ? t('signingIn') : t('signIn')}
-            </Button>
-          </form>
-
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            {t('noAccount')}{" "}
-            <Link
-              href={
-                inviteToken
-                  ? `/signup?invite=${encodeURIComponent(inviteToken)}`
-                  : "/signup"
-              }
-              className="text-primary hover:text-primary/80"
-            >
-              {t('createAccount')}
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
+            </p>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

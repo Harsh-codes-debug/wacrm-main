@@ -14,8 +14,9 @@ export default function Icon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "linear-gradient(135deg, #4f46e5 0%, #312e81 100%)",
-          borderRadius: 8,
+          background: "#18130e",
+          borderRadius: 7,
+          border: "1px solid #a67c2e",
         }}
       >
         <svg
@@ -26,22 +27,17 @@ export default function Icon() {
           xmlns="http://www.w3.org/2000/svg"
         >
           <path
-            d="M16 4L3 11L16 18L29 11L16 4Z"
-            fill="#ffffff"
-            stroke="#ffffff"
-            strokeWidth="1.5"
-            strokeLinejoin="round"
+            d="M16 3.5L28.5 16L16 28.5L3.5 16L16 3.5Z"
+            stroke="#dfbd76"
+            strokeWidth="2.2"
           />
           <path
-            d="M7 13.5V20.5C7 24 11 27 16 27C21 27 25 24 25 20.5V13.5"
-            stroke="#ffffff"
-            strokeWidth="1.5"
-            strokeLinecap="round"
+            d="M16 11.5L20.5 16L16 20.5L11.5 16L16 11.5Z"
+            fill="#dfbd76"
           />
-          <circle cx="16" cy="21" r="2.5" fill="#38bdf8" />
         </svg>
       </div>
     ),
-    { ...size }
+    { ...size },
   );
 }

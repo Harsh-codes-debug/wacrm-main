@@ -8,11 +8,19 @@ import { AiPlayground } from '@/components/agents/ai-playground';
 import { AiUsageCard } from '@/components/agents/ai-usage';
 import { AiConfig } from '@/components/settings/ai-config';
 import { useAuth } from '@/hooks/use-auth';
+import { useDemo } from '@/lib/demo/demo-store';
+import { AiAssistantDemoView } from '@/components/elcolonia/ai-assistant-view';
 import { canEditSettings } from '@/lib/auth/roles';
 
 type Tab = 'playground' | 'setup' | 'usage';
 
 export default function AgentsPage() {
+  const { isDemo } = useDemo();
+  if (isDemo) return <AiAssistantDemoView />;
+  return <AgentsPageLive />;
+}
+
+function AgentsPageLive() {
   const t = useTranslations('Agents');
   const { accountRole } = useAuth();
   const canViewUsage = accountRole ? canEditSettings(accountRole) : false;

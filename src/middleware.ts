@@ -69,11 +69,37 @@ export async function middleware(request: NextRequest) {
     return withRefreshedCookies(NextResponse.redirect(url))
   }
 
-  // Protected pages - redirect to login if not authenticated
+  // Protected pages - redirect to login if not authenticated.
   // Every top-level route under src/app/(dashboard)/ belongs here —
   // middleware.test.ts reads that directory and fails on a missing one.
-  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/automations', '/flows', '/agents', '/notifications', '/settings']
-  if (!user && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
+  const protectedPaths = [
+    '/dashboard',
+    '/inbox',
+    '/customers',
+    '/contacts',
+    '/orders',
+    '/products',
+    '/abandoned-carts',
+    '/campaigns',
+    '/pipelines',
+    '/broadcasts',
+    '/automations',
+    '/templates',
+    '/flows',
+    '/agents',
+    '/analytics',
+    '/integrations',
+    '/team',
+    '/notifications',
+    '/settings',
+  ]
+  // Isolated client Demo Mode only lets the UI shell render fictional
+  // browser-local sample data when explicitly enabled by env var.
+  // API routes remain strictly authenticated regardless of this cookie.
+  const isDemoPreview =
+    process.env.NEXT_PUBLIC_DEMO_MODE === 'true' &&
+    request.cookies.get('elcolonia_demo')?.value === '1'
+  if (!user && !isDemoPreview && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return withRefreshedCookies(NextResponse.redirect(url))

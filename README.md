@@ -1,187 +1,61 @@
-# wacrm — CRM Template for WhatsApp
+# El Colonia — Commerce CRM
 
-> Self-hostable CRM template for WhatsApp® — shared inbox, contacts,
-> sales pipelines, broadcasts, and no-code automations. Fork it, brand
-> it, host it.
+> WhatsApp Business CRM, e-commerce operations console, and WooCommerce-ready automation platform customized for **El Colonia** (`https://elcolonia.in/` — *Exquisite Indian Jewellery & Attars*).
 
-<p align="center">
-  <a href="https://www.hostinger.com/web-apps-hosting?REFERRALCODE=WACRMHOST">
-    <img src="./.github/assets/hostinger-deploy.png" alt="Ship your Node.js app in one click — Deploy to Hostinger" width="900">
-  </a>
-</p>
+Built on **Next.js 16 (App Router, React 19)**, **Tailwind CSS v4**, **Recharts**, and **Supabase (PostgreSQL + Auth + Storage + Realtime)** — reusing the battle-tested `wacrm` core architecture and extended with dedicated e-commerce modules and an isolated client **Demo Mode**.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-violet.svg)](./LICENSE)
-[![CI](https://github.com/ArnasDon/wacrm/actions/workflows/ci.yml/badge.svg)](https://github.com/ArnasDon/wacrm/actions/workflows/ci.yml)
-[![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)](https://nextjs.org)
-[![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-3ecf8e?logo=supabase)](https://supabase.com)
-[![Stars](https://img.shields.io/github/stars/ArnasDon/wacrm?style=social)](https://github.com/ArnasDon/wacrm/stargazers)
+---
 
-The marketing site and self-host docs live in a separate repo:
-[ArnasDon/wacrm-site](https://github.com/ArnasDon/wacrm-site)
-([wacrm.tech](https://wacrm.tech)). This repo is the product —
-clone or fork it to run your own CRM.
+## Status Overview
 
-## What you get out of the box
+| Area | Status | Notes |
+|---|---|---|
+| Brand Identity & Design System (`elcolonia.in` palette + Cormorant Garamond / Jost) | **Completed** | Light (default) & Dark modes, Antique Gold `#a67c2e` / `#8c6325`, Espresso `#18130e`, Ivory `#faf7f2`. |
+| Ednex / NextGen Removal & Backup | **Completed** | Full backup preserved via Git tag `backup/pre-elcolonia-ednex-2026-12-19`, branch `backup/ednex-academy-2026-12-19`, and zip archive. |
+| Isolated Demo Mode (Client Presentation) | **Completed (Simulated)** | Browser-local fictional data; zero outbound WhatsApp messages or live WooCommerce requests. |
+| 14-Section Sidebar & E-commerce Modules | **Completed** | Overview, WhatsApp Inbox, Customers, Orders, Products, Abandoned Carts, Campaigns, Automations, Message Templates, AI Assistant, Analytics, Integrations, Team Management, Settings. |
+| WooCommerce REST API v3 & HMAC Webhook Layer | **Ready (Not Live-Connected)** | Client, SSRF guard, HMAC-SHA256 verifier, idempotency guard, API routes, and SQL migration `060_elcolonia_ecommerce.sql` shipped with unit tests. Live connection awaits proposed WordPress/WooCommerce site. |
+| Meta WhatsApp Business Cloud API | **Inherited Core Ready (Pending Credentials)** | Existing official Graph API layer + webhook verification preserved. Requires El Colonia WABA credentials and Meta template approval before live sending. |
+| Dedicated Production Supabase Project | **Pending Provisioning** | Do not reuse any previous project DB; provision a fresh Supabase project for El Colonia and apply migrations `001`–`060`. |
 
-- **Shared inbox** on the official WhatsApp Business API — multiple
-  agents working one number, per-conversation assignment, status, and
-  notes.
-- **Contacts + tags + custom fields**, CSV import, deduplication.
-- **Sales pipelines** (Kanban) with deals linked to conversations.
-- **Broadcasts** with Meta-approved templates, delivery + read
-  tracking, per-recipient variable substitution.
-- **No-code automations** — triggers on inbound messages, new
-  contacts, keywords, or schedule; conditional branches, waits,
-  tags, webhooks. Visual builder.
-- **AI reply assistant** — bring your own OpenAI or Anthropic key
-  (stored encrypted; no per-seat AI fee, your data stays yours).
-  One-click AI-drafted replies in the inbox, plus an optional
-  auto-reply bot with a per-conversation cap and clean human handoff.
-  Add a **knowledge base** (FAQs, policies, product docs) and it
-  answers from your own content — hybrid retrieval (Postgres full-text,
-  or semantic pgvector when an embeddings key is set).
-- **Real-time dashboard** — response times, daily volume, pipeline
-  value, cross-module activity feed.
-- **Team accounts** — invite teammates by link, role-based access
-  (owner / admin / agent / viewer), ownership transfer. Every install
-  is account-scoped, so one shared inbox can be staffed by a whole
-  team. Solo use stays single-user with zero setup.
-- **Account management** — email, password, avatar, global sign-out.
-- **Public REST API** (`/api/v1`) with scoped, revocable API keys —
-  build your own automations on top of your CRM. See
-  [docs/public-api.md](./docs/public-api.md).
-- **MCP server** — drive your CRM from Claude, Cursor, and other AI
-  assistants over the [Model Context Protocol](https://modelcontextprotocol.io).
-  Read-only by default, opt-in writes. See [docs/mcp.md](./docs/mcp.md)
-  (server in [`mcp-server/`](./mcp-server)).
+---
 
-## Why fork this?
-
-This is a **template**, not a product. Forking means you get:
-
-- **Full ownership** — your code, your Supabase project, your domain,
-  your data. No SaaS lock-in, no seat pricing, no trust dance.
-- **Full customisation** — add the fields your team needs, remove the
-  modules you don't, redesign anything. The stack is boring on
-  purpose (Next.js + Supabase + Tailwind) so the learning curve is
-  short.
-- **Zero ops to start** — [Hostinger](https://www.hostinger.com/web-apps-hosting?REFERRALCODE=WACRMHOST)
-  Managed Node.js deploys a fork in a few clicks. No Docker, no
-  Kubernetes, no infra team needed.
-  ([See below ↓](#-deploy-on-hostinger-recommended))
-- **Real security primitives** — token encryption (AES-256-GCM), RLS
-  on every table, HMAC-verified webhooks, CSP, rate limiting, CI
-  typecheck/build on every PR.
-
-Not a framework. Not an SDK. A concrete, working CRM you can stand up
-in an afternoon and make yours.
-
-## Quick start
+## Quick Start (Local Demo Mode)
 
 ```bash
-# Fork on GitHub first: https://github.com/ArnasDon/wacrm → Fork
-git clone https://github.com/<your-username>/wacrm.git
-cd wacrm
 npm install
-cp .env.local.example .env.local   # fill in Supabase + Meta creds
+cp .env.local.example .env.local
+# Keep NEXT_PUBLIC_DEMO_MODE=true for offline client demonstrations
 npm run dev
 ```
 
-Open <http://localhost:3000>. You'll be redirected to `/login` (or
-`/dashboard` if already signed in).
+1. Open [http://localhost:3000/login](http://localhost:3000/login).
+2. Click **Explore Demo Mode** to launch the isolated presentation workspace immediately (works even without Supabase, WooCommerce, or Meta credentials).
+3. All edits stay inside browser `localStorage` under `elcolonia.demo.state.v1` and can be reset anytime from the top **DEMO MODE** banner.
 
-The UI ships in English, Korean, Brazilian Portuguese and Spanish — set
-`NEXT_PUBLIC_APP_LOCALE` to `en`, `ko`, `pt` or `es` in `.env.local`
-(catalogues live in `messages/`).
+---
 
-Prefer containers? See [docs/docker.md](./docs/docker.md) for the
-Dockerfile + Docker Compose setup.
+## Project Scripts
 
-## 🚀 Deploy on Hostinger (recommended)
-
-<p align="center">
-  <a href="https://www.hostinger.com/web-apps-hosting?REFERRALCODE=WACRMHOST">
-    <img src="./.github/assets/hostinger-deploy.png" alt="Ship your Node.js app in one click — Deploy to Hostinger" width="1000">
-  </a>
-</p>
-<p align="center">
-  <a href="https://wacrm.tech/docs/deployment-hostinger">
-    <img src="https://img.shields.io/badge/Step--by--step_guide-wacrm.tech%2Fdocs-111?style=for-the-badge" alt="Step-by-step guide" height="44">
-  </a>
-</p>
-
-**wacrm is built to run on [Hostinger](https://www.hostinger.com/web-apps-hosting?REFERRALCODE=WACRMHOST).**
-It's the path we test, document, and recommend — and the fastest way
-to get a production-grade CRM live without owning a VPS or a
-Kubernetes cluster.
-
-### Why Hostinger?
-
-| | |
+| Command | Purpose |
 |---|---|
-| **One-click Git deploy** | Connect your fork, push to `main`, Hostinger builds and ships it. No SSH, no Docker, no CI to wire up — this repo's own `main` deploys this way. |
-| **Managed Node.js** | Next.js 16 (App Router, server actions, ISR) runs out of the box on [Premium, Business, and Cloud](https://www.hostinger.com/web-apps-hosting?REFERRALCODE=WACRMHOST) shared plans. You don't manage Node versions, processes, or reverse proxies. |
-| **Free SSL + free domain** | Automatic Let's Encrypt on your custom domain (or a free one included with annual plans). HTTPS is on by default — required for the WhatsApp Business webhook. |
-| **Global CDN + LiteSpeed** | Static assets cached at the edge, dynamic routes served from LiteSpeed. Snappy dashboards out of the box, no Cloudflare setup required. |
-| **Env vars + logs in hPanel** | Set `SUPABASE_*`, `WHATSAPP_*`, and `ENCRYPTION_KEY` from the panel — no `.env` on the server. Live application logs in the same UI. |
-| **DDoS protection + daily backups** | Built-in, no add-ons. The webhook endpoint is a public target — having protection at the edge matters. |
-| **Cheaper than a VPS** | Plans start at a few dollars a month — order-of-magnitude less than a comparable managed Node.js host, and you don't pay extra for the database (that's Supabase). |
-| **24/7 human support** | Live chat support in 20+ languages — useful when your CRM is the thing your team relies on to talk to customers. |
+| `npm run dev` | Start Next.js 16 dev server on `http://localhost:3000` |
+| `npm run typecheck` | Run TypeScript (`tsc --noEmit`) |
+| `npm run lint` | Run ESLint |
+| `npm run test` | Run Vitest unit test suite |
+| `npm run build` | Build production bundle (`.next/standalone`) |
 
-### The 60-second version
+---
 
-1. **Fork** this repo on GitHub.
-2. In **hPanel → Websites → Create**, pick **Node.js** and connect
-   your fork.
-3. Paste your Supabase + Meta env vars into hPanel.
-4. Push to `main`. Hostinger builds and serves it. Done.
+## Documentation Index
 
-Full walkthrough with screenshots:
-**[wacrm.tech/docs/deployment-hostinger](https://wacrm.tech/docs/deployment-hostinger)**.
-
-> _Note: wacrm is MIT-licensed and runs anywhere Node.js does
-> (Vercel, Railway, your own VPS). Hostinger is recommended, not
-> required._
-
-## Documentation
-
-Full self-host documentation — Supabase migrations, WhatsApp Business
-API config, and production deploy — lives at
-**[wacrm.tech/docs](https://wacrm.tech/docs)**
-(source: [ArnasDon/wacrm-site](https://github.com/ArnasDon/wacrm-site)).
-
-Key pages:
-- [Getting started](https://wacrm.tech/docs/getting-started)
-- [Supabase setup](https://wacrm.tech/docs/supabase-setup)
-- [WhatsApp setup](https://wacrm.tech/docs/whatsapp-setup)
-- [Environment variables](https://wacrm.tech/docs/environment-variables)
-- [Deploy on Hostinger](https://wacrm.tech/docs/deployment-hostinger)
-- [Architecture](https://wacrm.tech/docs/architecture)
-- [Troubleshooting](https://wacrm.tech/docs/troubleshooting)
-- [WhatsApp connection troubleshooting](./docs/whatsapp-connection-troubleshooting.md)
-  — what each "Save Configuration" error means, and the Meta code /
-  trace id to quote to Meta support
-- [Several WABAs on one deployment](./docs/multi-waba.md) — one Meta
-  App or several; how `META_APP_SECRET` takes a comma-separated list
-- [Auth emails](./docs/auth-emails.md) — what Supabase must allow so
-  confirmation and password-reset links come back to *your* domain
-  instead of `localhost:3000`, and how `/auth/callback` handles them
-
-## Stack
-
-- **App** — Next.js 16 (App Router), React 19, TypeScript, Tailwind v4.
-- **Data** — Supabase (Postgres + Auth + Storage + RLS).
-- **WhatsApp** — Meta Cloud API (official WhatsApp Business API).
-
-## Contributing
-
-This is a template, not a collaborative product — the expected flow is
-fork → customise → deploy, **not** upstream contribution. Bug reports
-and security issues are welcome; feature PRs often belong in your fork
-rather than here. Details in
-[`CONTRIBUTING.md`](./CONTRIBUTING.md) and
-[`.github/SECURITY.md`](./.github/SECURITY.md).
-
-## License
-
-[MIT](./LICENSE). Fork it, brand it, host it.
+- [PRD.md](./PRD.md) — Product requirements, scope, brand research, and owner confirmations
+- [TECHNICAL_BLUEPRINT.md](./TECHNICAL_BLUEPRINT.md) — Architecture, security boundaries, and Demo Mode isolation
+- [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) — Core Supabase schema + migration `060_elcolonia_ecommerce.sql`
+- [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) — Internal, WooCommerce, Demo, WhatsApp, and `/api/v1` endpoints
+- [AUTOMATION_WORKFLOWS.md](./AUTOMATION_WORKFLOWS.md) — 19 e-commerce WhatsApp workflows & compliance rules
+- [WOOCOMMERCE_INTEGRATION.md](./WOOCOMMERCE_INTEGRATION.md) — REST API v3 sync & authenticated webhook setup
+- [WHATSAPP_SETUP.md](./WHATSAPP_SETUP.md) — Official Meta WhatsApp Cloud API onboarding guide
+- [DEPLOYMENT_GUIDE.md](./DEPLOYMENT_GUIDE.md) — Docker / VPS / managed Node.js deployment checklist
+- [CLIENT_DEMO_GUIDE.md](./CLIENT_DEMO_GUIDE.md) — Step-by-step walkthrough for presenting to El Colonia
+- [CHANGELOG.md](./CHANGELOG.md) — Transformation history

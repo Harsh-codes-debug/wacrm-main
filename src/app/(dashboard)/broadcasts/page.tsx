@@ -16,6 +16,8 @@ import {
 import { Radio, Plus, Loader2 } from 'lucide-react';
 import { useCan } from '@/hooks/use-can';
 import { GatedButton } from '@/components/ui/gated-button';
+import { useDemo } from '@/lib/demo/demo-store';
+import { CampaignsDemoView } from '@/components/elcolonia/campaigns-view';
 import { getBroadcastStatus } from '@/lib/broadcast-status';
 import { useTranslations } from 'next-intl';
 
@@ -58,6 +60,12 @@ function RateCell({
 }
 
 export default function BroadcastsPage() {
+  const { isDemo } = useDemo();
+  if (isDemo) return <CampaignsDemoView />;
+  return <BroadcastsPageLive />;
+}
+
+function BroadcastsPageLive() {
   const router = useRouter();
   const t = useTranslations('Broadcasts.page');
   const tStatus = useTranslations('Broadcasts.status');

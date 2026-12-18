@@ -40,15 +40,11 @@ import { useTranslations } from "next-intl";
 // message keys under `Pipelines.page.defaultStages` so the seeded
 // stages come out in the UI language.
 const SPEC_DEFAULT_STAGES = [
-  { nameKey: "newEnquiry", color: "#3b82f6", position: 0 },          // blue
-  { nameKey: "contacted", color: "#06b6d4", position: 1 },           // cyan
-  { nameKey: "interested", color: "#6366f1", position: 2 },          // indigo
-  { nameKey: "counsellingScheduled", color: "#8b5cf6", position: 3 },// purple
-  { nameKey: "followUpRequired", color: "#f59e0b", position: 4 },    // amber
-  { nameKey: "registered", color: "#ec4899", position: 5 },          // pink
-  { nameKey: "paymentPending", color: "#f97316", position: 6 },      // orange
-  { nameKey: "enrolled", color: "#10b981", position: 7 },            // emerald
-  { nameKey: "notInterested", color: "#64748b", position: 8 },       // slate
+  { nameKey: "newLead", color: "#8c6325", position: 0 },
+  { nameKey: "qualified", color: "#2554a5", position: 1 },
+  { nameKey: "proposalSent", color: "#b45309", position: 2 },
+  { nameKey: "negotiation", color: "#5b21b6", position: 3 },
+  { nameKey: "won", color: "#116b44", position: 4 },
 ] as const;
 
 export default function PipelinesPage() {
