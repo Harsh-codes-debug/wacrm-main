@@ -290,6 +290,9 @@ export interface EcDailyMetric {
   recoveredInr: number;
 }
 
+import type { EcWorkflow, EcWorkflowRun } from "@/lib/workflows/types";
+import type { EcIntegrationState } from "./workflows-seed";
+
 export interface DemoState {
   version: number;
   seededAt: string;
@@ -299,6 +302,9 @@ export interface DemoState {
   abandonedCarts: EcAbandonedCart[];
   conversations: EcConversation[];
   automations: EcAutomationWorkflow[];
+  workflows: EcWorkflow[];
+  workflowRuns: EcWorkflowRun[];
+  integrationStates: Record<string, EcIntegrationState>;
   templates: EcTemplate[];
   campaigns: EcCampaign[];
   syncLogs: EcSyncLog[];

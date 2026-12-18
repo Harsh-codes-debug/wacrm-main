@@ -1,5 +1,6 @@
 import { EL_COLONIA_BRAND } from "@/lib/elcolonia/brand";
 import { buildConsistentDailySeries, computeCustomerStats } from "./metrics";
+import { createSeededWorkflows } from "./workflows-seed";
 import type { DemoState, EcCustomer, EcOrder } from "./types";
 
 function daysAgo(days: number, hours = 10): string {
@@ -477,8 +478,10 @@ export function createElColoniaDemoSeed(): DemoState {
   ];
 
   const nowMs = Date.now();
+  const { workflows, workflowRuns, integrationStates } = createSeededWorkflows(nowMs);
+
   return {
-    version: 2,
+    version: 3,
     seededAt: new Date(nowMs).toISOString(),
     products,
     customers,
@@ -662,6 +665,9 @@ export function createElColoniaDemoSeed(): DemoState {
       aiOrderVerificationRequired: true,
       aiHandoffEnabled: true,
     },
+    workflows,
+    workflowRuns,
+    integrationStates,
     dailyMetrics: buildConsistentDailySeries(orders, abandonedCarts, 30, nowMs),
   };
 }

@@ -12,6 +12,10 @@ import {
 import { toast } from "sonner";
 import { DEMO_STORAGE_KEY, isDemoClientActive } from "./mode";
 import { createElColoniaDemoSeed } from "./elcolonia-seed";
+import { executeWorkflowGraph } from "@/lib/workflows/engine";
+import { getIntegrationCatalogItem } from "@/lib/integrations/catalog";
+import type { EcWorkflow, EcWorkflowRun, WorkflowStatus } from "@/lib/workflows/types";
+import type { EcIntegrationState } from "./workflows-seed";
 import type {
   DemoState,
   EcAbandonedCart,
@@ -64,10 +68,24 @@ interface DemoContextValue {
   // Inbox
   sendSimulatedMessage: (conversationId: string, text: string, kind: "agent" | "note", attachmentName?: string, attachmentType?: "image" | "document") => void;
   updateConversation: (conversationId: string, patch: { status?: "open" | "pending" | "closed"; assignedTo?: string; unreadCount?: number }) => void;
-  // Automations
+  // Automations (legacy summary toggles)
   toggleAutomation: (id: string, enabled: boolean) => void;
   updateAutomation: (id: string, patch: Partial<{ name: string; delayLabel: string; templateName: string; requiresOptIn: boolean; description: string }>) => void;
   testAutomation: (id: string) => string;
+  // Visual Workflows
+  saveWorkflow: (wf: EcWorkflow) => EcWorkflow;
+  duplicateWorkflow: (id: string) => EcWorkflow | null;
+  deleteWorkflow: (id: string) => void;
+  setWorkflowStatus: (id: string, status: WorkflowStatus) => void;
+  runWorkflowDemo: (
+    id: string,
+    payload: Record<string, unknown>,
+    options?: { simulateFailureNodeId?: string; idempotencyKey?: string },
+  ) => EcWorkflowRun | null;
+  // Marketplace Integrations (demo-local preview only — never stores secrets!)
+  saveIntegrationDemo: (providerId: string, publicMetadata: Record<string, string>) => void;
+  disconnectIntegrationDemo: (providerId: string) => void;
+  testIntegrationDemo: (providerId: string) => { ok: boolean; message: string };
   // Templates
   saveTemplate: (tpl: Omit<EcTemplate, "id" | "updatedAt"> & { id?: string }) => void;
   deleteTemplate: (id: string) => void;
@@ -103,7 +121,7 @@ export function DemoProvider({
         const raw = localStorage.getItem(DEMO_STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw) as DemoState;
-          if (parsed && parsed.version === 2 && Array.isArray(parsed.orders)) {
+          if (parsed && parsed.version === 3 && Array.isArray(parsed.workflows)) {
             setState(parsed);
           }
         }
@@ -766,6 +784,232 @@ export function DemoProvider({
     [commit, pushAudit, state.automations],
   );
 
+  const saveWorkflow = useCallback(
+    (wf: EcWorkflow): EcWorkflow => {
+      const now = new Date().toISOString();
+      const updated: EcWorkflow = { ...wf, updatedAt: now };
+      commit((prev) => {
+        const exists = prev.workflows.some((x) => x.id === wf.id);
+        return {
+          ...prev,
+          workflows: exists
+            ? prev.workflows.map((x) => (x.id === wf.id ? updated : x))
+            : [updated, ...prev.workflows],
+        };
+      });
+      pushAudit("WORKFLOW_SAVED_DEMO", updated.name);
+      return updated;
+    },
+    [commit, pushAudit],
+  );
+
+  const duplicateWorkflow = useCallback(
+    (id: string): EcWorkflow | null => {
+      const src = state.workflows.find((w) => w.id === id);
+      if (!src) return null;
+      const now = new Date().toISOString();
+      const copy: EcWorkflow = {
+        ...structuredClone(src),
+        id: makeId("wf"),
+        name: `${src.name} (Copy)`,
+        status: "draft",
+        executionCount: 0,
+        successCount: 0,
+        failedCount: 0,
+        lastRunAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      commit((prev) => ({
+        ...prev,
+        workflows: [copy, ...prev.workflows],
+      }));
+      pushAudit("WORKFLOW_DUPLICATED_DEMO", copy.name);
+      return copy;
+    },
+    [commit, pushAudit, state.workflows],
+  );
+
+  const deleteWorkflow = useCallback(
+    (id: string) => {
+      commit((prev) => ({
+        ...prev,
+        workflows: prev.workflows.filter((w) => w.id !== id),
+        workflowRuns: prev.workflowRuns.filter((r) => r.workflowId !== id),
+      }));
+      pushAudit("WORKFLOW_DELETED_DEMO", id, "warning");
+    },
+    [commit, pushAudit],
+  );
+
+  const setWorkflowStatus = useCallback(
+    (id: string, status: WorkflowStatus) => {
+      const now = new Date().toISOString();
+      commit((prev) => ({
+        ...prev,
+        workflows: prev.workflows.map((w) =>
+          w.id === id ? { ...w, status, updatedAt: now } : w,
+        ),
+      }));
+      pushAudit("WORKFLOW_STATUS_DEMO", `${id} -> ${status}`);
+    },
+    [commit, pushAudit],
+  );
+
+  const runWorkflowDemo = useCallback(
+    (
+      id: string,
+      payload: Record<string, unknown>,
+      options?: { simulateFailureNodeId?: string; idempotencyKey?: string },
+    ): EcWorkflowRun | null => {
+      const wf = state.workflows.find((w) => w.id === id);
+      if (!wf) return null;
+      const idemKey = options?.idempotencyKey;
+      if (idemKey && state.workflowRuns.some((r) => r.idempotencyKey === idemKey)) {
+        toast.info("Duplicate event ignored (idempotency key already processed).");
+        return null;
+      }
+      const run = executeWorkflowGraph({
+        workflow: wf,
+        payload,
+        mode: "demo",
+        triggeredBy: "Demo Simulator",
+        idempotencyKey: idemKey,
+        simulateFailureNodeId: options?.simulateFailureNodeId,
+      });
+      commit((prev) => ({
+        ...prev,
+        workflowRuns: [run, ...prev.workflowRuns.slice(0, 79)],
+        workflows: prev.workflows.map((w) =>
+          w.id === id
+            ? {
+                ...w,
+                executionCount: w.executionCount + 1,
+                successCount: w.successCount + (run.status === "failed" ? 0 : 1),
+                failedCount: w.failedCount + (run.status === "failed" ? 1 : 0),
+                lastRunAt: run.finishedAt,
+              }
+            : w,
+        ),
+      }));
+      pushAudit(
+        run.status === "failed" ? "WORKFLOW_RUN_FAILED_DEMO" : "WORKFLOW_RUN_SIMULATED",
+        `${wf.name} (${run.status})`,
+        run.status === "failed" ? "warning" : "info",
+      );
+      return run;
+    },
+    [commit, pushAudit, state.workflows, state.workflowRuns],
+  );
+
+  const saveIntegrationDemo = useCallback(
+    (providerId: string, publicMetadata: Record<string, string>) => {
+      const now = new Date().toISOString();
+      commit((prev) => {
+        const existing = prev.integrationStates[providerId];
+        const nextEntry: EcIntegrationState = {
+          providerId,
+          status: "demo_configured",
+          publicMetadata,
+          lastTestedAt: existing?.lastTestedAt ?? null,
+          lastSyncedAt: existing?.lastSyncedAt ?? null,
+          lastError: null,
+          eventLogs: [
+            {
+              id: makeId("ilog"),
+              timestamp: now,
+              level: "info",
+              message: "Saved preview config locally in Demo Mode. No secret API keys were stored or sent externally.",
+            },
+            ...(existing?.eventLogs ?? []).slice(0, 9),
+          ],
+        };
+        return {
+          ...prev,
+          integrationStates: {
+            ...prev.integrationStates,
+            [providerId]: nextEntry,
+          },
+        };
+      });
+      pushAudit("INTEGRATION_PREVIEW_SAVED", providerId);
+    },
+    [commit, pushAudit],
+  );
+
+  const disconnectIntegrationDemo = useCallback(
+    (providerId: string) => {
+      const now = new Date().toISOString();
+      commit((prev) => {
+        const existing = prev.integrationStates[providerId];
+        return {
+          ...prev,
+          integrationStates: {
+            ...prev.integrationStates,
+            [providerId]: {
+              providerId,
+              status: "disconnected",
+              publicMetadata: {},
+              lastTestedAt: null,
+              lastSyncedAt: null,
+              lastError: null,
+              eventLogs: [
+                {
+                  id: makeId("ilog"),
+                  timestamp: now,
+                  level: "warning",
+                  message: "Disconnected in Demo Mode.",
+                },
+                ...(existing?.eventLogs ?? []).slice(0, 9),
+              ],
+            },
+          },
+        };
+      });
+      pushAudit("INTEGRATION_DISCONNECTED_DEMO", providerId, "warning");
+    },
+    [commit, pushAudit],
+  );
+
+  const testIntegrationDemo = useCallback(
+    (providerId: string) => {
+      const now = new Date().toISOString();
+      const spec = getIntegrationCatalogItem(providerId);
+      const message =
+        spec?.supportTier === "planned"
+          ? `${spec.name} is planned — no live connector exists yet (Demo Mode cannot verify external APIs).`
+          : `Demo Mode: live connection test for ${spec?.name ?? providerId} is disabled because no real server credentials are configured.`;
+      commit((prev) => {
+        const existing = prev.integrationStates[providerId];
+        return {
+          ...prev,
+          integrationStates: {
+            ...prev.integrationStates,
+            [providerId]: {
+              providerId,
+              status: existing?.status === "demo_configured" ? "demo_configured" : "disconnected",
+              publicMetadata: existing?.publicMetadata ?? {},
+              lastTestedAt: now,
+              lastSyncedAt: existing?.lastSyncedAt ?? null,
+              lastError: message,
+              eventLogs: [
+                {
+                  id: makeId("ilog"),
+                  timestamp: now,
+                  level: "warning",
+                  message,
+                },
+                ...(existing?.eventLogs ?? []).slice(0, 9),
+              ],
+            },
+          },
+        };
+      });
+      return { ok: false, message };
+    },
+    [commit],
+  );
+
   const saveTemplate = useCallback(
     (tpl: Omit<EcTemplate, "id" | "updatedAt"> & { id?: string }) => {
       const now = new Date().toISOString();
@@ -962,6 +1206,14 @@ export function DemoProvider({
       toggleAutomation,
       updateAutomation,
       testAutomation,
+      saveWorkflow,
+      duplicateWorkflow,
+      deleteWorkflow,
+      setWorkflowStatus,
+      runWorkflowDemo,
+      saveIntegrationDemo,
+      disconnectIntegrationDemo,
+      testIntegrationDemo,
       saveTemplate,
       deleteTemplate,
       createCampaign,
@@ -997,6 +1249,14 @@ export function DemoProvider({
       toggleAutomation,
       updateAutomation,
       testAutomation,
+      saveWorkflow,
+      duplicateWorkflow,
+      deleteWorkflow,
+      setWorkflowStatus,
+      runWorkflowDemo,
+      saveIntegrationDemo,
+      disconnectIntegrationDemo,
+      testIntegrationDemo,
       saveTemplate,
       deleteTemplate,
       createCampaign,

@@ -59,7 +59,14 @@ export async function middleware(request: NextRequest) {
       url.pathname = '/login'
       return NextResponse.redirect(url)
     }
-    if (pathname.startsWith('/api/whatsapp/') && !pathname.includes('/webhook')) {
+    if (
+      (pathname.startsWith('/api/whatsapp/') && !pathname.includes('/webhook')) ||
+      (pathname.startsWith('/api/woocommerce/') && !pathname.includes('/webhook')) ||
+      (pathname.startsWith('/api/workflows/') &&
+        !pathname.includes('/webhook/') &&
+        pathname !== '/api/workflows/cron') ||
+      pathname.startsWith('/api/integrations')
+    ) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
     return NextResponse.next({ request })

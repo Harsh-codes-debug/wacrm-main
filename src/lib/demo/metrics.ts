@@ -200,8 +200,8 @@ export function computeNeedsAttention(state: DemoState) {
       (c) =>
         c.recoveryStatus === "abandoned" || c.recoveryStatus === "reminded",
     ).length,
-    failedAutomations: state.automations.filter(
-      (a) => (a.failedCount ?? 0) > 0,
-    ).length,
+    failedAutomations: state.workflows
+      ? state.workflows.filter((w) => w.failedCount > 0).length
+      : state.automations.filter((a) => (a.failedCount ?? 0) > 0).length,
   };
 }
