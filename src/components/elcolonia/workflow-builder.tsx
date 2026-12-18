@@ -54,6 +54,7 @@ import { toast } from "sonner";
 import { useDemo } from "@/lib/demo/demo-store";
 import { executeWorkflowGraph } from "@/lib/workflows/engine";
 import { validateWorkflowGraph } from "@/lib/workflows/validate";
+import { COST_TIER_META, WORKFLOW_NODE_COST_TIER } from "@/lib/integrations/cost-tier";
 import {
   TEMPLATE_VARIABLES,
   TRIGGER_META_MAP,
@@ -722,19 +723,36 @@ function WorkflowBuilderInner({ initialWorkflow, isNew = false }: BuilderProps) 
                 <div className="space-y-1">
                   {WORKFLOW_NODE_PALETTE.filter((n) => n.category === group).map((item) => {
                     const Icon = KIND_ICONS[item.kind];
+                    const tier = WORKFLOW_NODE_COST_TIER[item.kind];
+                    const tierMeta = COST_TIER_META[tier];
                     return (
                       <button
                         key={item.kind}
                         type="button"
                         draggable
+                        title={tierMeta.description}
                         onDragStart={(e) =>
                           e.dataTransfer.setData("application/elcolonia-node", item.kind)
                         }
                         onClick={() => addPaletteNode(item)}
-                        className="flex w-full cursor-grab items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-left text-[12.5px] text-foreground transition-colors hover:border-foreground/30 hover:bg-muted active:cursor-grabbing"
+                        className="flex w-full cursor-grab items-center justify-between gap-1.5 rounded-md border border-border bg-background px-2 py-1.5 text-left text-[12px] text-foreground transition-colors hover:border-foreground/30 hover:bg-muted active:cursor-grabbing"
                       >
-                        <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                        <span className="truncate">{item.label}</span>
+                        <span className="flex min-w-0 items-center gap-2">
+                          <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        <span
+                          className={cn(
+                            "shrink-0 rounded px-1 py-0.5 text-[9.5px] font-medium",
+                            tier === "free_internal"
+                              ? "bg-muted text-muted-foreground"
+                              : tier === "free_tier_limited"
+                                ? "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                                : "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300",
+                          )}
+                        >
+                          {tierMeta.shortLabel}
+                        </span>
                       </button>
                     );
                   })}

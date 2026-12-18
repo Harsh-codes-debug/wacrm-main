@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { requireRole, toErrorResponse } from "@/lib/auth/account";
 import { executeWorkflowGraph } from "@/lib/workflows/engine";
 import { validateWorkflowGraph } from "@/lib/workflows/validate";
+import { enqueueWorkflowJob } from "@/lib/queue/workflow-queue";
+import { resolveAutomationTenantConfig } from "@/lib/workflows/tenant-config";
 import type { EcWorkflow, WorkflowGraph, WorkflowRetryPolicy, WorkflowTriggerType } from "@/lib/workflows/types";
 
 export async function POST(
@@ -15,6 +17,8 @@ export async function POST(
       payload?: Record<string, unknown>;
       idempotencyKey?: string;
       dryRun?: boolean;
+      async?: boolean;
+      delayMs?: number;
     };
 
     const { data: wf, error } = await ctx.supabase
@@ -65,6 +69,45 @@ export async function POST(
         .map((c) => String(c.provider)),
     );
 
+    const retryPolicy =
+      (wf.retry_policy as WorkflowRetryPolicy) ?? { maxRetries: 2, backoffSeconds: 30 };
+
+    if (body.async && !body.dryRun) {
+      const tenant = resolveAutomationTenantConfig();
+      const queued = await enqueueWorkflowJob(
+        {
+          tenantId: tenant.tenantId,
+          accountId: ctx.accountId,
+          workflowId: id,
+          idempotencyKey: idemKey,
+          triggerType: String(wf.trigger_type),
+          payload: body.payload ?? {},
+          triggeredBy: ctx.userId,
+        },
+        { delayMs: body.delayMs, retryPolicy },
+      );
+
+      if (!queued.queued) {
+        const runAt = new Date(Date.now() + Math.max(0, body.delayMs ?? 0)).toISOString();
+        await ctx.supabase.from("ec_workflow_jobs").insert({
+          account_id: ctx.accountId,
+          workflow_id: id,
+          payload: body.payload ?? {},
+          run_at: runAt,
+          status: "pending",
+          attempts: 0,
+          max_attempts: retryPolicy.maxRetries + 1,
+        });
+      }
+
+      return NextResponse.json({
+        queued: true,
+        backend: queued.backend,
+        jobId: queued.jobId,
+        reason: queued.reason ?? null,
+      }, { status: 202 });
+    }
+
     const mapped: EcWorkflow = {
       id: wf.id,
       name: wf.name,
@@ -75,7 +118,7 @@ export async function POST(
       triggerConfig: wf.trigger_config ?? {},
       requiresOptIn: Boolean(wf.requires_opt_in),
       scheduleCron: wf.schedule_cron,
-      retryPolicy: (wf.retry_policy as WorkflowRetryPolicy) ?? { maxRetries: 2, backoffSeconds: 30 },
+      retryPolicy,
       graph,
       executionCount: wf.execution_count,
       successCount: wf.success_count,

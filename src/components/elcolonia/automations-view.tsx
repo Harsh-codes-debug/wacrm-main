@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -143,6 +143,23 @@ function AutomationsHubInner({
   const [runFilter, setRunFilter] = useState<RunFilter>("all");
   const [pendingDelete, setPendingDelete] = useState<EcWorkflow | null>(null);
   const [selectedRun, setSelectedRun] = useState<EcWorkflowRun | null>(null);
+  const [runtime, setRuntime] = useState<{
+    queueBackend: string;
+    valkey?: { reachable: boolean; configured: boolean };
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/automation/runtime-status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setRuntime(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const workflows = state.workflows;
   const runs = state.workflowRuns;
@@ -237,6 +254,29 @@ function AutomationsHubInner({
             <Plus className="h-3.5 w-3.5" />
             Create automation
           </Button>
+        </div>
+      </div>
+
+      {/* Open-source Engine & Cost Transparency Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-2 text-[12px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="h-1.5 w-1.5 rounded-full bg-status-good" />
+          <span className="font-medium text-foreground">
+            Open-source stack:
+          </span>
+          <span>React Flow (MIT) · BullMQ + ioredis (MIT) · Valkey 8 (BSD-3-Clause) · Postgres</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded border border-border bg-muted px-1.5 py-0.5 font-medium text-foreground">
+            {runtime?.queueBackend === "bullmq+valkey"
+              ? "Queue: BullMQ + Valkey live"
+              : runtime?.queueBackend === "db_cron_fallback"
+                ? "Queue: Postgres cron fallback"
+                : "Queue: Demo simulator"}
+          </span>
+          <span className="hidden sm:inline">
+            Internal steps free · External APIs metered separately
+          </span>
         </div>
       </div>
 

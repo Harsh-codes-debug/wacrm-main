@@ -1,0 +1,54 @@
+# Self-hosted, commercially permissive open-source automation stack:
+# - Valkey 8 (BSD-3-Clause) — Redis-protocol queue backend
+# - CRM Workflow Worker (BullMQ + ioredis, MIT)
+#
+# Zero paid automation SaaS dependencies (no Zapier / Make / n8n Cloud).
+# Usage:
+#   VALKEY_PASSWORD=change-me \
+#   NEXT_PUBLIC_SUPABASE_URL=... \
+#   SUPABASE_SERVICE_ROLE_KEY=... \
+#   docker compose -f docker-compose.automation.yml up -d
+
+services:
+  valkey:
+    image: valkey/valkey:8-alpine
+    container_name: crm-valkey
+    restart: unless-stopped
+    command:
+      - valkey-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - "${VALKEY_PASSWORD:-localdev-change-me}"
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "-a", "${VALKEY_PASSWORD:-localdev-change-me}", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  workflow-worker:
+    image: node:22-alpine
+    container_name: crm-workflow-worker
+    restart: unless-stopped
+    working_dir: /app
+    volumes:
+      - .:/app
+    command: sh -c "npm ci --omit=dev && npx tsx workers/workflow-worker.ts"
+    depends_on:
+      valkey:
+        condition: service_healthy
+    environment:
+      VALKEY_URL: "redis://:${VALKEY_PASSWORD:-localdev-change-me}@valkey:6379/0"
+      AUTOMATION_QUEUE_PREFIX: "${AUTOMATION_QUEUE_PREFIX:-crm-automation}"
+      AUTOMATION_TENANT_ID: "${AUTOMATION_TENANT_ID:-elcolonia}"
+      NEXT_PUBLIC_SUPABASE_URL: "${NEXT_PUBLIC_SUPABASE_URL}"
+      SUPABASE_SERVICE_ROLE_KEY: "${SUPABASE_SERVICE_ROLE_KEY}"
+      ENCRYPTION_KEY: "${ENCRYPTION_KEY}"
+      WORKER_CONCURRENCY: "${WORKER_CONCURRENCY:-5}"
+
+volumes:
+  valkey-data:

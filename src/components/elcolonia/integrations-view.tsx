@@ -18,6 +18,7 @@ import {
   type IntegrationCatalogItem,
   type IntegrationCategory,
 } from "@/lib/integrations/catalog";
+import { COST_TIER_META, getIntegrationCostTier, type CostTier } from "@/lib/integrations/cost-tier";
 import { ConfirmDialog } from "./confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,6 +69,7 @@ export function IntegrationsView() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<"all" | IntegrationCategory>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [costFilter, setCostFilter] = useState<"all" | CostTier>("all");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [formValues, setFormValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
@@ -97,6 +99,9 @@ export function IntegrationsView() {
       if (statusFilter === "planned" && item.supportTier !== "planned") {
         return false;
       }
+      if (costFilter !== "all" && getIntegrationCostTier(item.id) !== costFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
@@ -104,7 +109,7 @@ export function IntegrationsView() {
         item.description.toLowerCase().includes(q)
       );
     });
-  }, [query, category, statusFilter, state.integrationStates]);
+  }, [query, category, statusFilter, costFilter, state.integrationStates]);
 
   const openDrawer = (item: IntegrationCatalogItem) => {
     setActiveId(item.id);
@@ -259,6 +264,29 @@ export function IntegrationsView() {
                 {label}
               </button>
             ))}
+            <span className="mx-1 hidden h-5 w-px self-center bg-border sm:inline-block" />
+            {(
+              [
+                ["all", "All costs"],
+                ["free_internal", "Free"],
+                ["free_tier_limited", "Free tier"],
+                ["paid_metered", "Paid API"],
+              ] as Array<["all" | CostTier, string]>
+            ).map(([id, label]) => (
+              <button
+                key={`cost-${id}`}
+                type="button"
+                onClick={() => setCostFilter(id)}
+                className={cn(
+                  "rounded px-2 py-1 text-[12px] font-medium transition-colors",
+                  costFilter === id
+                    ? "bg-muted text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -316,6 +344,21 @@ export function IntegrationsView() {
                 </div>
                 <p className="mt-2.5 text-[12.5px] leading-relaxed text-muted-foreground">
                   {item.description}
+                </p>
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  Cost:{" "}
+                  <span
+                    className={cn(
+                      "font-medium",
+                      getIntegrationCostTier(item.id) === "free_internal"
+                        ? "text-status-good"
+                        : getIntegrationCostTier(item.id) === "free_tier_limited"
+                          ? "text-status-warning"
+                          : "text-status-critical",
+                    )}
+                  >
+                    {COST_TIER_META[getIntegrationCostTier(item.id)].label}
+                  </span>
                 </p>
               </div>
 
