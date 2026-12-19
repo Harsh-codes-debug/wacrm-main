@@ -20,8 +20,16 @@ function request(query: string): Request {
 }
 
 beforeEach(() => {
-  mocks.exchangeCodeForSession.mockResolvedValue({ error: null });
-  mocks.verifyOtp.mockResolvedValue({ error: null });
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://test.supabase.co';
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'test-anon-key';
+  mocks.exchangeCodeForSession.mockResolvedValue({
+    data: { user: { email: 'user@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } },
+    error: null,
+  });
+  mocks.verifyOtp.mockResolvedValue({
+    data: { user: { email: 'user@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } },
+    error: null,
+  });
   mocks.createClient.mockResolvedValue({
     auth: {
       exchangeCodeForSession: mocks.exchangeCodeForSession,
@@ -102,5 +110,35 @@ describe('GET /auth/callback', () => {
     const res = await GET(request('code=abc&next=%2Fjoin%2Ftoken-1'));
     expect(res.headers.get('location')).toBe('/join/token-1');
     expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('redirects unverified exchanged users to /verify-email preserving invite token', async () => {
+    mocks.exchangeCodeForSession.mockResolvedValue({
+      data: { user: { email: 'new@example.com', email_confirmed_at: null } },
+      error: null,
+    });
+
+    const res = await GET(request('code=abc&next=%2Fjoin%2Ftok-99'));
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe(
+      '/verify-email?email=new%40example.com&invite=tok-99',
+    );
+  });
+
+  it('redirects cancelled Google OAuth attempts cleanly without calling createClient', async () => {
+    const res = await GET(
+      request('error=access_denied&error_description=User+cancelled+login'),
+    );
+    expect(mocks.createClient).not.toHaveBeenCalled();
+    expect(res.headers.get('location')).toBe('/login?error=google_cancelled');
+  });
+
+  it('redirects safely when Supabase env vars are missing', async () => {
+    delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    const res = await GET(request('code=abc&next=%2Fdashboard'));
+    expect(mocks.createClient).not.toHaveBeenCalled();
+    expect(res.headers.get('location')).toBe('/login?error=link_invalid');
   });
 });
