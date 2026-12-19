@@ -34,7 +34,12 @@ const t = getT("Api");
 
 function rpcErrorToResponse(err: PostgrestError): NextResponse {
   if (err.code === "42501") {
-    return NextResponse.json({ error: err.message }, { status: 401 });
+    const isForbiddenReason =
+      /verify your email|different email/i.test(err.message);
+    return NextResponse.json(
+      { error: err.message },
+      { status: isForbiddenReason ? 403 : 401 },
+    );
   }
   if (err.code === "22023") {
     return NextResponse.json({ error: err.message }, { status: 400 });
@@ -77,8 +82,49 @@ export async function POST(
     return NextResponse.json({ error: t('common.unauthorized') }, { status: 401 });
   }
 
+  if (!user.email_confirmed_at) {
+    return NextResponse.json(
+      {
+        error:
+          "Please verify your email address before accepting this invitation.",
+        code: "email_unverified",
+      },
+      { status: 403 },
+    );
+  }
+
+  const tokenHash = hashInviteToken(token);
+
+  // Server-side email-lock check (works alongside migration 062's SQL guard).
+  const { data: peekData } = await supabase.rpc("peek_invitation", {
+    p_token_hash: tokenHash,
+  });
+  if (
+    peekData &&
+    typeof peekData === "object" &&
+    "ok" in peekData &&
+    (peekData as { ok?: unknown }).ok === true
+  ) {
+    const invitedEmail = (peekData as { invited_email?: string | null })
+      .invited_email;
+    if (
+      typeof invitedEmail === "string" &&
+      invitedEmail.trim() !== "" &&
+      (!user.email ||
+        user.email.trim().toLowerCase() !== invitedEmail.trim().toLowerCase())
+    ) {
+      return NextResponse.json(
+        {
+          error: `This invitation is for ${invitedEmail}. Please sign out and switch to that account.`,
+          code: "email_mismatch",
+        },
+        { status: 403 },
+      );
+    }
+  }
+
   const { data: accountId, error } = await supabase.rpc("redeem_invitation", {
-    p_token_hash: hashInviteToken(token),
+    p_token_hash: tokenHash,
   });
 
   if (error) return rpcErrorToResponse(error);

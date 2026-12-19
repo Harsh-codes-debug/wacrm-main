@@ -89,6 +89,7 @@ interface Invitation {
   id: string;
   role: 'admin' | 'agent' | 'viewer';
   label: string | null;
+  invited_email?: string | null;
   created_at: string;
   expires_at: string;
 }
@@ -533,6 +534,7 @@ export function MembersTab() {
                           </span>
                         </div>
                         <p className="mt-0.5 text-xs text-muted-foreground">
+                          {inv.invited_email ? `Locked to ${inv.invited_email} · ` : ''}
                           {t('created', { date: fmtDate(inv.created_at) })} · {fmtExpiresIn(inv.expires_at, t)}
                         </p>
                       </div>

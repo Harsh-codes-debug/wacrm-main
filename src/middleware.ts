@@ -124,8 +124,11 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
-  // Auth pages - redirect to dashboard if already logged in.
-  if (user && (
+  // Auth pages - redirect verified signed-in users to dashboard (or invite).
+  // Unverified sessions stay allowed on auth pages so they can switch accounts
+  // or continue with Google instead of looping.
+  const isVerifiedUser = Boolean(user && user.email_confirmed_at)
+  if (isVerifiedUser && (
     pathname === '/login' ||
     pathname === '/signup' ||
     pathname === '/forgot-password'
@@ -175,11 +178,37 @@ export async function middleware(request: NextRequest) {
     return withRefreshedCookies(NextResponse.redirect(url))
   }
 
+  // Block unverified email accounts from protected CRM pages.
+  if (
+    user &&
+    !user.email_confirmed_at &&
+    !isDemoPreview &&
+    protectedPaths.some(path => pathname.startsWith(path))
+  ) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/verify-email'
+    url.search = user.email ? `?email=${encodeURIComponent(user.email)}` : ''
+    return withRefreshedCookies(NextResponse.redirect(url))
+  }
+
   // API routes that need auth (not webhooks)
   if (!user && pathname.startsWith('/api/whatsapp/') &&
       !pathname.includes('/webhook')) {
     return withRefreshedCookies(
       NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    )
+  }
+  if (
+    user &&
+    !user.email_confirmed_at &&
+    pathname.startsWith('/api/whatsapp/') &&
+    !pathname.includes('/webhook')
+  ) {
+    return withRefreshedCookies(
+      NextResponse.json(
+        { error: 'Please verify your email address before accessing this resource.' },
+        { status: 403 },
+      )
     )
   }
 

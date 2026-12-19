@@ -148,6 +148,9 @@ function LiveDashboardGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!loading && !user) {
       router.push("/login");
+    } else if (!loading && user && !user.email_confirmed_at) {
+      const qs = user.email ? `?email=${encodeURIComponent(user.email)}` : "";
+      router.push(`/verify-email${qs}`);
     }
   }, [user, loading, router]);
 
@@ -162,7 +165,7 @@ function LiveDashboardGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!user) return null;
+  if (!user || !user.email_confirmed_at) return null;
 
   return <ShellLayout demoMode={false}>{children}</ShellLayout>;
 }

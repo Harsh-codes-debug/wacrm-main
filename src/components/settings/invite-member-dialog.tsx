@@ -38,6 +38,8 @@ import {
 } from '@/components/ui/select';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/hooks/use-auth';
+import { EmailField } from '@/components/auth/email-field';
+import { validateEmail } from '@/lib/auth/validation';
 
 type InviteRole = 'admin' | 'agent' | 'viewer';
 
@@ -80,6 +82,8 @@ export function InviteMemberDialog({
   const [role, setRole] = useState<InviteRole>('agent');
   const [expiry, setExpiry] = useState<string>('7');
   const [label, setLabel] = useState('');
+  const [invitedEmail, setInvitedEmail] = useState('');
+  const [invitedEmailError, setInvitedEmailError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<CreatedInvite | null>(null);
 
@@ -87,6 +91,8 @@ export function InviteMemberDialog({
     setRole('agent');
     setExpiry('7');
     setLabel('');
+    setInvitedEmail('');
+    setInvitedEmailError(null);
     setResult(null);
     setSubmitting(false);
   }
@@ -103,6 +109,21 @@ export function InviteMemberDialog({
       toast.error(t('labelTooLong', { max: MAX_LABEL_LEN }));
       return;
     }
+
+    const trimmedEmail = invitedEmail.trim();
+    let normalizedEmail: string | undefined;
+    if (trimmedEmail !== '') {
+      const check = validateEmail(trimmedEmail);
+      if (!check.valid) {
+        setInvitedEmailError(check.error);
+        return;
+      }
+      setInvitedEmailError(null);
+      normalizedEmail = check.normalized;
+    } else {
+      setInvitedEmailError(null);
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch('/api/account/invitations', {
@@ -112,6 +133,7 @@ export function InviteMemberDialog({
           role,
           expiresInDays: Number(expiry),
           label: trimmedLabel || undefined,
+          invitedEmail: normalizedEmail,
         }),
       });
 
@@ -221,8 +243,8 @@ export function InviteMemberDialog({
                   text (target ratio 7:1). Border bumped to /50, bg to
                   /15, foreground promoted to amber-100 for the strong
                   intro, amber-200 for the body. */}
-              <div className="rounded-md border border-amber-500/50 bg-amber-500/15 px-3 py-2 text-xs text-amber-200">
-                <strong className="font-semibold text-amber-100">
+              <div className="rounded-md border border-[#D97706]/30 bg-[#D97706]/10 px-3 py-2 text-xs text-[#92400E] dark:text-amber-200">
+                <strong className="font-semibold text-[#78350F] dark:text-amber-100">
                   {t('saveLinkNow')}
                 </strong>{' '}
                 {t('saveLinkHint')}
@@ -304,6 +326,25 @@ export function InviteMemberDialog({
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+
+              <div className="space-y-2">
+                <EmailField
+                  id="invite-email"
+                  label="Restrict to email (optional)"
+                  value={invitedEmail}
+                  onChange={(val) => {
+                    setInvitedEmail(val);
+                    if (invitedEmailError) setInvitedEmailError(null);
+                  }}
+                  error={invitedEmailError}
+                  placeholder="teammate@elcolonia.in"
+                  required={false}
+                  disabled={submitting}
+                />
+                <p className="text-xs text-muted-foreground">
+                  If provided, only a verified user with this exact email or Google account can redeem the link.
+                </p>
               </div>
 
               <div className="space-y-2">

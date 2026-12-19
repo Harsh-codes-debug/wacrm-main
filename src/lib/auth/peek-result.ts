@@ -3,6 +3,7 @@ export interface PeekOk {
   account_name: string;
   role: 'admin' | 'agent' | 'viewer';
   expires_at: string;
+  invited_email?: string | null;
 }
 
 export const PEEK_FAIL_REASONS = [

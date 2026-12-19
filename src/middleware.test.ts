@@ -10,7 +10,7 @@ import { NextRequest } from "next/server";
 //                      i.e. the freshly *rotated* auth token. The whole point
 //                      of the test is that these must survive onto whatever
 //                      response the middleware returns — including redirects.
-let mockUser: { id: string } | null = null;
+let mockUser: { id: string; email?: string; email_confirmed_at?: string | null } | null = null;
 let refreshedCookies: Array<{
   name: string;
   value: string;
@@ -57,7 +57,7 @@ const ROTATED = {
 
 describe("middleware — refreshed auth cookies survive redirects", () => {
   it("carries the rotated token when redirecting a signed-in user off /login", async () => {
-    mockUser = { id: "user-1" };
+    mockUser = { id: "user-1", email: "user@example.com", email_confirmed_at: "2026-01-01T00:00:00Z" };
     refreshedCookies = [ROTATED];
 
     const res = await middleware(
@@ -89,7 +89,7 @@ describe("middleware — refreshed auth cookies survive redirects", () => {
   });
 
   it("redirects a signed-in user with an invite token to /join/<token>", async () => {
-    mockUser = { id: "user-1" };
+    mockUser = { id: "user-1", email: "user@example.com", email_confirmed_at: "2026-01-01T00:00:00Z" };
     refreshedCookies = [ROTATED];
 
     const res = await middleware(
@@ -101,7 +101,7 @@ describe("middleware — refreshed auth cookies survive redirects", () => {
   });
 
   it("passes through (no redirect) for a signed-in user on a protected page", async () => {
-    mockUser = { id: "user-1" };
+    mockUser = { id: "user-1", email: "user@example.com", email_confirmed_at: "2026-01-01T00:00:00Z" };
     refreshedCookies = [ROTATED];
 
     const res = await middleware(
@@ -111,6 +111,41 @@ describe("middleware — refreshed auth cookies survive redirects", () => {
     // No redirect — the normal NextResponse.next() already carries cookies.
     expect(res.headers.get("location")).toBeNull();
     expect(res.cookies.get(ROTATED.name)?.value).toBe(ROTATED.value);
+  });
+
+  it("blocks unverified email users from protected CRM pages and redirects to /verify-email", async () => {
+    mockUser = { id: "user-2", email: "pending@example.com", email_confirmed_at: null };
+    refreshedCookies = [ROTATED];
+
+    const res = await middleware(
+      new NextRequest("https://app.test/dashboard"),
+    );
+
+    expect(res.status).toBe(307);
+    const location = new URL(res.headers.get("location")!);
+    expect(location.pathname).toBe("/verify-email");
+    expect(location.searchParams.get("email")).toBe("pending@example.com");
+    expect(res.cookies.get(ROTATED.name)?.value).toBe(ROTATED.value);
+  });
+
+  it("keeps /login and /verify-email accessible for unverified sessions (no redirect loop)", async () => {
+    mockUser = { id: "user-2", email: "pending@example.com", email_confirmed_at: null };
+
+    const loginRes = await middleware(new NextRequest("https://app.test/login"));
+    expect(loginRes.headers.get("location")).toBeNull();
+
+    const verifyRes = await middleware(new NextRequest("https://app.test/verify-email"));
+    expect(verifyRes.headers.get("location")).toBeNull();
+  });
+
+  it("returns 403 for unverified sessions calling protected WhatsApp APIs", async () => {
+    mockUser = { id: "user-2", email: "pending@example.com", email_confirmed_at: null };
+
+    const res = await middleware(
+      new NextRequest("https://app.test/api/whatsapp/send"),
+    );
+
+    expect(res.status).toBe(403);
   });
 });
 

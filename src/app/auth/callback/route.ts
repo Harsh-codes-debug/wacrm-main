@@ -55,8 +55,15 @@ export async function GET(request: Request) {
     return relativeRedirect(loginFailurePath('link_invalid'));
   }
 
+  if (
+    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ) {
+    return relativeRedirect(loginFailurePath('link_invalid'));
+  }
+
   const supabase = await createClient();
-  const { error } =
+  const exchangeResult =
     link.kind === 'code'
       ? await supabase.auth.exchangeCodeForSession(link.code)
       : await supabase.auth.verifyOtp({
@@ -64,16 +71,37 @@ export async function GET(request: Request) {
           token_hash: link.tokenHash,
         });
 
-  if (error) {
+  if (exchangeResult.error) {
     // Most common cause in practice: the PKCE code verifier cookie is
     // missing because the link was opened in a different browser than
     // the one that requested it. The email itself was still verified
     // by Supabase, so /login's message tells the user to just sign in.
     console.warn('[GET /auth/callback] session exchange failed:', {
       kind: link.kind,
-      message: error.message,
+      message: exchangeResult.error.message,
     });
-    return relativeRedirect(loginFailurePath('link_invalid'));
+    const isExpired = /expired|otp_expired/i.test(exchangeResult.error.message);
+    return relativeRedirect(
+      loginFailurePath(isExpired ? 'link_expired' : 'link_invalid'),
+    );
+  }
+
+  // Enforce email verification before letting any callback mint access
+  // to protected CRM screens. Google OAuth and email confirmation links
+  // both populate `email_confirmed_at`.
+  const exchangedUser = exchangeResult.data?.user;
+  if (
+    exchangedUser &&
+    !exchangedUser.email_confirmed_at &&
+    next !== '/reset-password'
+  ) {
+    const params = new URLSearchParams();
+    if (exchangedUser.email) params.set('email', exchangedUser.email);
+    if (next.startsWith('/join/')) {
+      params.set('invite', decodeURIComponent(next.slice('/join/'.length)));
+    }
+    const qs = params.toString();
+    return relativeRedirect(qs ? `/verify-email?${qs}` : '/verify-email');
   }
 
   return relativeRedirect(next);

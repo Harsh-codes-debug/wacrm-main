@@ -23,6 +23,12 @@ export const LOGIN_PATH = '/login';
 export type CallbackFailure =
   /** Supabase itself reported the link expired (`error_code=otp_expired`). */
   | 'link_expired'
+  /** User cancelled or denied the Google OAuth consent screen. */
+  | 'google_cancelled'
+  /** OAuth provider is disabled / not yet configured in Supabase. */
+  | 'oauth_disabled'
+  /** Authenticated session exists, but email ownership is not verified yet. */
+  | 'email_unverified'
   /** No `code` / `token_hash` at all, a bad `type`, or the exchange failed. */
   | 'link_invalid';
 
@@ -110,10 +116,26 @@ export function parseEmailLink(params: URLSearchParams): EmailLink | null {
 export function parseSupabaseError(
   params: URLSearchParams,
 ): CallbackFailure | null {
-  const errorCode = params.get('error_code');
-  const error = params.get('error');
+  const errorCode = params.get('error_code')?.toLowerCase() ?? '';
+  const error = params.get('error')?.toLowerCase() ?? '';
+  const description = params.get('error_description')?.toLowerCase() ?? '';
   if (!errorCode && !error) return null;
-  return errorCode === 'otp_expired' ? 'link_expired' : 'link_invalid';
+  if (errorCode === 'otp_expired') return 'link_expired';
+  if (errorCode.startsWith('otp_')) return 'link_invalid';
+  if (
+    errorCode === 'provider_disabled' ||
+    description.includes('provider is not enabled')
+  ) {
+    return 'oauth_disabled';
+  }
+  if (
+    error === 'access_denied' ||
+    description.includes('cancel') ||
+    description.includes('denied')
+  ) {
+    return 'google_cancelled';
+  }
+  return 'link_invalid';
 }
 
 export function loginFailurePath(reason: CallbackFailure): string {

@@ -1,27 +1,5 @@
 'use client';
 
-// ============================================================
-// /join/[token] — invitation redemption landing page.
-//
-// Four UI states driven by:
-//   - the peek result (server-validated invite payload), and
-//   - whether the visitor is currently authenticated.
-//
-//   ┌──────────────────────┬───────────────┬─────────────────────────┐
-//   │ peek                 │ auth          │ render                   │
-//   ├──────────────────────┼───────────────┼─────────────────────────┤
-//   │ loading              │ —             │ spinner                  │
-//   │ ok:false (any reason)│ —             │ friendly error + signup  │
-//   │ ok:true              │ signed out    │ "Sign up" + "Sign in"    │
-//   │ ok:true              │ signed in     │ "Accept" button → redeem │
-//   └──────────────────────┴───────────────┴─────────────────────────┘
-//
-// We deliberately do NOT redeem automatically on page load — the
-// invitee should confirm what account/role they're accepting.
-// Auto-redeem would also race with the signup flow returning to
-// this page after email verification.
-// ============================================================
-
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -29,13 +7,18 @@ import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import {
   AlertTriangle,
-  CheckCircle,
+  CheckCircle2,
   Loader2,
+  LogOut,
+  MailCheck,
   MailX,
   ShieldCheck,
   UsersRound,
 } from 'lucide-react';
 
+import { AuthDivider } from '@/components/auth/auth-card-shell';
+import { GoogleSignInButton } from '@/components/auth/google-sign-in-button';
+import { ElColoniaLogo } from '@/components/layout/elcolonia-logo';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -60,9 +43,6 @@ import {
   type PeekResult,
 } from '@/lib/auth/peek-result';
 
-// Message keys per peek failure reason — resolved through `t` inside
-// the component (hooks can't run at module level). Snake_case reasons
-// come from the API; the catalogue uses camelCase leaves.
 const FAIL_KEY: Record<
   PeekFailReason,
   'notFound' | 'used' | 'expired' | 'rateLimited' | 'serverError'
@@ -74,35 +54,34 @@ const FAIL_KEY: Record<
   server_error: 'serverError',
 };
 
+interface AuthedUserSummary {
+  id: string;
+  email: string | null;
+  emailConfirmed: boolean;
+}
+
 export default function JoinPage() {
   const params = useParams<{ token: string }>();
   const token = params?.token;
   const t = useTranslations('JoinPage');
-  // Role labels are shared with Settings → Members so the invite page
-  // and the member list always agree on what a role is called.
   const tRoles = useTranslations('Settings.roles');
 
   const [peek, setPeek] = useState<PeekResult | null>(null);
-  // Local auth probe — the AuthProvider lives inside the (dashboard)
-  // route group, so it doesn't reach this page. We hit Supabase
-  // directly the same way `/login` and `/signup` do.
-  const [authedUserId, setAuthedUserId] = useState<string | null | undefined>(
-    undefined, // undefined = unknown / still loading; null = signed out
+  const [authedUser, setAuthedUser] = useState<AuthedUserSummary | null | undefined>(
+    undefined,
   );
+  const [authError, setAuthError] = useState<string | null>(null);
   const [accepting, setAccepting] = useState(false);
-  // `redeem_invitation` returns 409 when the caller's current account
-  // has domain data, or they're already a member of a shared account.
-  // A transient toast wasn't enough — the user has no actionable next
-  // step. Surface a blocking modal that walks them through it.
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
-  // Extracted so the "Try again" button on the server_error card
-  // can re-run the same logic without remounting the component.
+  const joinPath = token ? `/join/${encodeURIComponent(token)}` : '/dashboard';
+
   const loadPeekAndAuth = useCallback(async () => {
     if (!token) return;
     setPeek(null);
-    setAuthedUserId(undefined);
+    setAuthedUser(undefined);
+    setAuthError(null);
     try {
       const [peekRes, authRes] = await Promise.all([
         fetch(`/api/invitations/${encodeURIComponent(token)}/peek`, {
@@ -115,18 +94,23 @@ export default function JoinPage() {
         await peekRes.json().catch(() => null),
       );
       setPeek(peekBody);
-      setAuthedUserId(authRes.data.user?.id ?? null);
+      const user = authRes.data.user;
+      setAuthedUser(
+        user
+          ? {
+              id: user.id,
+              email: user.email ?? null,
+              emailConfirmed: Boolean(user.email_confirmed_at),
+            }
+          : null,
+      );
     } catch (err) {
       console.error('[join] peek error:', err);
       setPeek({ ok: false, reason: 'server_error' });
-      setAuthedUserId(null);
+      setAuthedUser(null);
     }
   }, [token]);
 
-  // Fetch peek + auth state on mount. The peek endpoint is
-  // rate-limited per-IP (30/min) so double-mounting in React 19
-  // strict mode dev is harmless. We also use the `cancelled` flag
-  // to drop setState calls if the component unmounts mid-fetch.
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
@@ -144,12 +128,21 @@ export default function JoinPage() {
         );
         if (cancelled) return;
         setPeek(peekBody);
-        setAuthedUserId(authRes.data.user?.id ?? null);
+        const user = authRes.data.user;
+        setAuthedUser(
+          user
+            ? {
+                id: user.id,
+                email: user.email ?? null,
+                emailConfirmed: Boolean(user.email_confirmed_at),
+              }
+            : null,
+        );
       } catch (err) {
         console.error('[join] peek error:', err);
         if (cancelled) return;
         setPeek({ ok: false, reason: 'server_error' });
-        setAuthedUserId(null);
+        setAuthedUser(null);
       }
     })();
     return () => {
@@ -158,8 +151,9 @@ export default function JoinPage() {
   }, [token]);
 
   const handleAccept = useCallback(async () => {
-    if (!token) return;
+    if (!token || accepting) return;
     setAccepting(true);
+    setAuthError(null);
     try {
       const res = await fetch(
         `/api/invitations/${encodeURIComponent(token)}/redeem`,
@@ -169,37 +163,28 @@ export default function JoinPage() {
         const payload = (await res.json().catch(() => ({}))) as {
           error?: string;
         };
-        // 409 = caller already has data / is in another shared
-        // account. The redeem RPC's error message is descriptive
-        // enough to show directly; we open a modal so the user has
-        // a clear next-action (sign out → use different email)
-        // rather than a 3-second toast.
         if (res.status === 409) {
           setConflictMessage(payload.error || t('conflictDefault'));
         } else {
-          toast.error(payload.error || t('acceptFailed'));
+          setAuthError(payload.error || t('acceptFailed'));
         }
         setAccepting(false);
         return;
       }
       toast.success(t('welcome'));
-      // Full reload (not router.push) so AuthProvider re-fetches
-      // the profile with the new account_id and account_role.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full reload so AuthProvider re-fetches updated workspace
       window.location.href = '/dashboard';
     } catch (err) {
       console.error('[join] redeem error:', err);
-      toast.error(t('serverUnreachable'));
+      setAuthError(t('serverUnreachable'));
       setAccepting(false);
     }
-  }, [token, t]);
+  }, [token, accepting, t]);
 
   const handleSignOutAndRetry = useCallback(async () => {
     setSigningOut(true);
     try {
       await createClient().auth.signOut();
-      // Hard reload so the new auth state propagates everywhere
-      // (middleware, AuthProvider). Preserves the invite token in
-      // the URL so the rebuilt page renders the signed-out CTA path.
       window.location.reload();
     } catch (err) {
       console.error('[join] sign-out error:', err);
@@ -208,54 +193,58 @@ export default function JoinPage() {
     }
   }, [t]);
 
-  // ----- Loading state (peek pending OR auth not yet resolved) -----
-  if (peek === null || authedUserId === undefined) {
-    return (
-      <Card className="w-full max-w-md border-border bg-card">
+  const shellWrap = (content: React.ReactNode) => (
+    <div className="w-full max-w-[420px]">
+      <div className="mb-6 flex justify-center">
+        <ElColoniaLogo size="md" showSubtitle />
+      </div>
+      {content}
+    </div>
+  );
+
+  // ----- Loading state -----
+  if (peek === null || authedUser === undefined) {
+    return shellWrap(
+      <Card className="w-full border-[#E4E4E7] bg-white shadow-xs dark:border-border dark:bg-card">
         <CardContent className="flex flex-col items-center gap-3 py-12">
-          <Loader2 className="size-6 animate-spin text-primary" />
-          <p className="text-sm text-muted-foreground">{t('verifying')}</p>
+          <Loader2 className="size-6 animate-spin text-[#2563EB]" />
+          <p className="text-[13.5px] text-[#52525B] dark:text-muted-foreground">
+            {t('verifying')}
+          </p>
         </CardContent>
-      </Card>
+      </Card>,
     );
   }
 
   // ----- Peek failed -----
   if (!peek.ok) {
     const failKey = FAIL_KEY[peek.reason];
-    return (
-      <Card className="w-full max-w-md border-border bg-card">
+    return shellWrap(
+      <Card className="w-full border-[#E4E4E7] bg-white shadow-xs dark:border-border dark:bg-card">
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-red-500/10">
-            <MailX className="h-6 w-6 text-red-400" />
+          <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-lg border border-[#DC2626]/25 bg-[#DC2626]/5">
+            <MailX className="h-5 w-5 text-[#DC2626]" />
           </div>
-          <CardTitle className="text-xl text-foreground">
+          <CardTitle className="text-[20px] font-semibold text-[#18181B] dark:text-foreground">
             {t(`fail.${failKey}Title`)}
           </CardTitle>
-          <CardDescription className="text-muted-foreground">
+          <CardDescription className="text-[13.5px] text-[#52525B] dark:text-muted-foreground">
             {t(`fail.${failKey}Body`)}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
-          {/* For server_error the failure is transient — the network
-              flapped or the peek endpoint hiccupped. Try-again is
-              the right primary action; the "create account" /
-              "sign in" links stay as secondary options. Other
-              failure reasons (not_found / used / expired) are
-              terminal for this token, so no retry — just the
-              signup/sign-in escape hatches. */}
           {RETRYABLE_PEEK_FAIL_REASONS.has(peek.reason) ? (
             <>
               <Button
                 onClick={loadPeekAndAuth}
-                className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+                className="h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
               >
                 {t('tryAgain')}
               </Button>
               <Link href="/signup">
                 <Button
                   variant="outline"
-                  className="w-full border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className="h-10 w-full border-[#E4E4E7] text-[#18181B] hover:bg-[#F7F8FA]"
                 >
                   {t('createNewAccount')}
                 </Button>
@@ -264,14 +253,14 @@ export default function JoinPage() {
           ) : (
             <>
               <Link href="/signup">
-                <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
+                <Button className="h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
                   {t('createNewAccount')}
                 </Button>
               </Link>
               <Link href="/login">
                 <Button
                   variant="outline"
-                  className="w-full border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className="h-10 w-full border-[#E4E4E7] text-[#18181B] hover:bg-[#F7F8FA]"
                 >
                   {t('signIn')}
                 </Button>
@@ -279,23 +268,30 @@ export default function JoinPage() {
             </>
           )}
         </CardContent>
-      </Card>
+      </Card>,
     );
   }
 
-  // ----- Peek OK -----
+  const invitedEmail = peek.invited_email?.trim() || null;
+  const emailMismatch = Boolean(
+    authedUser &&
+      invitedEmail &&
+      (!authedUser.email ||
+        authedUser.email.trim().toLowerCase() !== invitedEmail.toLowerCase()),
+  );
+
   const inviteHeader = (
     <CardHeader className="items-center text-center">
-      <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-        <UsersRound className="h-6 w-6 text-primary" />
+      <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-lg border border-[#E4E4E7] bg-[#F7F8FA] text-[#2563EB] dark:border-border dark:bg-muted">
+        <UsersRound className="h-5 w-5" />
       </div>
-      <CardTitle className="text-xl text-foreground">
+      <CardTitle className="text-[20px] font-semibold text-[#18181B] dark:text-foreground">
         {t.rich('invitedTo', {
           name: peek.account_name,
-          account: (chunks) => <span className="text-primary">{chunks}</span>,
+          account: (chunks) => <span className="text-[#2563EB]">{chunks}</span>,
         })}
       </CardTitle>
-      <CardDescription className="text-muted-foreground">
+      <CardDescription className="text-[13.5px] text-[#52525B] dark:text-muted-foreground">
         {t.rich('joinAs', {
           role: tRoles(peek.role),
           date: new Date(peek.expires_at).toLocaleDateString(undefined, {
@@ -304,27 +300,136 @@ export default function JoinPage() {
             day: 'numeric',
           }),
           badge: (chunks) => (
-            <span className="inline-flex items-center gap-1 text-foreground">
-              <ShieldCheck className="size-3.5 text-primary" />
+            <span className="inline-flex items-center gap-1 font-medium text-[#18181B] dark:text-foreground">
+              <ShieldCheck className="size-3.5 text-[#2563EB]" />
               {chunks}
             </span>
           ),
         })}
       </CardDescription>
+      {invitedEmail && (
+        <p className="mt-1 rounded-md border border-[#E4E4E7] bg-[#F7F8FA] px-2.5 py-1 text-[12px] text-[#52525B] dark:border-border dark:bg-muted dark:text-muted-foreground">
+          Invitation reserved for{' '}
+          <span className="font-medium text-[#18181B] dark:text-foreground">
+            {invitedEmail}
+          </span>
+        </p>
+      )}
     </CardHeader>
   );
 
-  // ----- Authed: show Accept button -----
-  if (authedUserId) {
-    return (
+  // ----- Signed in, email unverified -----
+  if (authedUser && !authedUser.emailConfirmed) {
+    const verifyQs = new URLSearchParams();
+    if (authedUser.email) verifyQs.set('email', authedUser.email);
+    if (token) verifyQs.set('invite', token);
+
+    return shellWrap(
+      <Card className="w-full border-[#E4E4E7] bg-white shadow-xs dark:border-border dark:bg-card">
+        {inviteHeader}
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex items-start gap-2 rounded-md border border-[#D97706]/30 bg-[#D97706]/10 px-3 py-2.5 text-[13px] text-[#92400E] dark:text-amber-200">
+            <MailCheck className="mt-0.5 size-4 shrink-0" />
+            <span>
+              Verify your email address ({authedUser.email || 'current account'}) before accepting this invitation.
+            </span>
+          </div>
+          <Link href={`/verify-email?${verifyQs.toString()}`}>
+            <Button className="h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+              Go to email verification
+            </Button>
+          </Link>
+          <Button
+            variant="outline"
+            onClick={handleSignOutAndRetry}
+            disabled={signingOut}
+            className="h-10 w-full border-[#E4E4E7] text-[#18181B] hover:bg-[#F7F8FA]"
+          >
+            <LogOut className="size-4" />
+            {signingOut ? t('signingOut') : 'Switch account'}
+          </Button>
+        </CardContent>
+      </Card>,
+    );
+  }
+
+  // ----- Signed in, wrong account for email-locked invitation -----
+  if (authedUser && emailMismatch) {
+    return shellWrap(
+      <Card className="w-full border-[#E4E4E7] bg-white shadow-xs dark:border-border dark:bg-card">
+        {inviteHeader}
+        <CardContent className="flex flex-col gap-3">
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-md border border-[#DC2626]/25 bg-[#DC2626]/5 px-3 py-2.5 text-[13px] text-[#DC2626]"
+          >
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <span>
+              You&apos;re signed in as{' '}
+              <strong>{authedUser.email || 'another account'}</strong>, which
+              does not match <strong>{invitedEmail}</strong>.
+            </span>
+          </div>
+          <GoogleSignInButton
+            nextPath={joinPath}
+            label="Switch Google account"
+            onError={(msg) => setAuthError(msg)}
+          />
+          <Button
+            variant="outline"
+            onClick={handleSignOutAndRetry}
+            disabled={signingOut}
+            className="h-10 w-full border-[#E4E4E7] text-[#18181B] hover:bg-[#F7F8FA]"
+          >
+            {signingOut ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                {t('signingOut')}
+              </>
+            ) : (
+              <>
+                <LogOut className="size-4" />
+                Sign out &amp; switch account
+              </>
+            )}
+          </Button>
+          {authError && (
+            <p role="alert" className="text-center text-[12.5px] text-[#DC2626]">
+              {authError}
+            </p>
+          )}
+        </CardContent>
+      </Card>,
+    );
+  }
+
+  // ----- Signed in & eligible -----
+  if (authedUser) {
+    return shellWrap(
       <>
-        <Card className="w-full max-w-md border-border bg-card">
+        <Card className="w-full border-[#E4E4E7] bg-white shadow-xs dark:border-border dark:bg-card">
           {inviteHeader}
           <CardContent className="flex flex-col gap-3">
+            {authError && (
+              <div
+                role="alert"
+                className="rounded-md border border-[#DC2626]/25 bg-[#DC2626]/5 px-3 py-2.5 text-[13px] text-[#DC2626]"
+              >
+                {authError}
+              </div>
+            )}
+
+            <p className="text-center text-[12.5px] text-[#52525B] dark:text-muted-foreground">
+              Signed in as{' '}
+              <span className="font-medium text-[#18181B] dark:text-foreground">
+                {authedUser.email}
+              </span>
+            </p>
+
             <Button
               onClick={handleAccept}
               disabled={accepting}
-              className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+              className="h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
             >
               {accepting ? (
                 <>
@@ -333,59 +438,67 @@ export default function JoinPage() {
                 </>
               ) : (
                 <>
-                  <CheckCircle className="size-4" />
+                  <CheckCircle2 className="size-4" />
                   {t('acceptInvitation')}
                 </>
               )}
             </Button>
-            <p className="text-center text-xs text-muted-foreground">
+
+            <p className="text-center text-[12px] text-[#52525B] dark:text-muted-foreground">
               {t('acceptNote', { name: peek.account_name })}
             </p>
+
+            <button
+              type="button"
+              onClick={handleSignOutAndRetry}
+              disabled={signingOut}
+              className="mx-auto text-[12.5px] font-medium text-[#52525B] hover:text-[#18181B] hover:underline disabled:opacity-50"
+            >
+              {signingOut ? t('signingOut') : 'Not you? Switch account'}
+            </button>
           </CardContent>
         </Card>
 
-        {/* Conflict modal — opens when the redeem endpoint returns 409
-            (caller already in a shared account or has domain data).
-            Blocks the flow until the user picks a recovery action so
-            they aren't stuck retrying an inevitable failure. */}
         <Dialog
           open={conflictMessage !== null}
           onOpenChange={(open) => {
             if (!open) setConflictMessage(null);
           }}
         >
-          <DialogContent className="bg-popover border-border sm:max-w-md">
+          <DialogContent className="border-[#E4E4E7] bg-white sm:max-w-md dark:border-border dark:bg-popover">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-popover-foreground">
-                <AlertTriangle className="size-4 text-amber-400" />
+              <DialogTitle className="flex items-center gap-2 text-[#18181B] dark:text-popover-foreground">
+                <AlertTriangle className="size-4 text-[#D97706]" />
                 {t('conflictTitle', { name: peek.account_name })}
               </DialogTitle>
-              <DialogDescription className="text-muted-foreground">
+              <DialogDescription className="text-[#52525B] dark:text-muted-foreground">
                 {conflictMessage}
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-2 py-2 text-xs text-muted-foreground">
+            <div className="space-y-2 py-2 text-[12.5px] text-[#52525B] dark:text-muted-foreground">
               <p>
                 {t.rich('conflictBody', {
                   name: peek.account_name,
                   account: (chunks) => (
-                    <span className="text-popover-foreground">{chunks}</span>
+                    <span className="font-medium text-[#18181B] dark:text-popover-foreground">
+                      {chunks}
+                    </span>
                   ),
                 })}
               </p>
             </div>
-            <DialogFooter className="bg-popover border-border">
+            <DialogFooter>
               <Button
                 variant="outline"
                 onClick={() => setConflictMessage(null)}
-                className="border-border text-popover-foreground hover:bg-muted"
+                className="border-[#E4E4E7] text-[#18181B] hover:bg-[#F7F8FA]"
               >
                 {t('staySignedIn')}
               </Button>
               <Button
                 onClick={handleSignOutAndRetry}
                 disabled={signingOut}
-                className="bg-primary text-primary-foreground hover:bg-primary/90"
+                className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
               >
                 {signingOut ? (
                   <>
@@ -399,29 +512,46 @@ export default function JoinPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      </>
+      </>,
     );
   }
 
-  // ----- Not authed: prompt to sign up or sign in -----
-  return (
-    <Card className="w-full max-w-md border-border bg-card">
+  // ----- Not authed: offer Google OAuth, Signup, and Login -----
+  return shellWrap(
+    <Card className="w-full border-[#E4E4E7] bg-white shadow-xs dark:border-border dark:bg-card">
       {inviteHeader}
-      <CardContent className="flex flex-col gap-2">
+      <CardContent className="flex flex-col gap-2.5">
+        {authError && (
+          <div
+            role="alert"
+            className="rounded-md border border-[#DC2626]/25 bg-[#DC2626]/5 px-3 py-2.5 text-[13px] text-[#DC2626]"
+          >
+            {authError}
+          </div>
+        )}
+
+        <GoogleSignInButton
+          nextPath={joinPath}
+          label="Continue with Google"
+          onError={(msg) => setAuthError(msg)}
+        />
+
+        <AuthDivider label="or continue with email" />
+
         <Link href={`/signup?invite=${encodeURIComponent(token!)}`}>
-          <Button className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
+          <Button className="h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
             {t('createAndJoin')}
           </Button>
         </Link>
         <Link href={`/login?invite=${encodeURIComponent(token!)}`}>
           <Button
             variant="outline"
-            className="w-full border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="h-10 w-full border-[#E4E4E7] text-[#18181B] hover:bg-[#F7F8FA]"
           >
             {t('haveAccount')}
           </Button>
         </Link>
       </CardContent>
-    </Card>
+    </Card>,
   );
 }

@@ -27,6 +27,7 @@ import {
   inviteUrl,
 } from "@/lib/auth/invitations";
 import { isAccountRole } from "@/lib/auth/roles";
+import { validateEmail } from "@/lib/auth/validation";
 import {
   checkRateLimit,
   rateLimitResponse,
@@ -143,15 +144,30 @@ export async function GET() {
   try {
     const ctx = await requireRole("admin");
 
-    const { data, error } = await ctx.supabase
+    let { data, error } = await ctx.supabase
       .from("account_invitations")
       .select(
-        "id, role, label, created_by_user_id, created_at, expires_at, accepted_at, accepted_by_user_id",
+        "id, role, label, invited_email, created_by_user_id, created_at, expires_at, accepted_at, accepted_by_user_id",
       )
       .eq("account_id", ctx.accountId)
       .is("accepted_at", null)
       .gt("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false });
+
+    // Backwards compatible with databases migrated only through 061.
+    if (error?.code === "42703") {
+      const legacy = await ctx.supabase
+        .from("account_invitations")
+        .select(
+          "id, role, label, created_by_user_id, created_at, expires_at, accepted_at, accepted_by_user_id",
+        )
+        .eq("account_id", ctx.accountId)
+        .is("accepted_at", null)
+        .gt("expires_at", new Date().toISOString())
+        .order("created_at", { ascending: false });
+      data = (legacy.data ?? []).map((row) => ({ ...row, invited_email: null }));
+      error = legacy.error;
+    }
 
     if (error) {
       console.error("[GET /api/account/invitations] fetch error:", error);
@@ -182,7 +198,12 @@ export async function POST(request: Request) {
     if (!limit.success) return rateLimitResponse(limit);
 
     const body = (await request.json().catch(() => null)) as
-      | { role?: unknown; expiresInDays?: unknown; label?: unknown }
+      | {
+          role?: unknown;
+          expiresInDays?: unknown;
+          label?: unknown;
+          invitedEmail?: unknown;
+        }
       | null;
 
     const role = body?.role;
@@ -217,9 +238,30 @@ export async function POST(request: Request) {
       label = trimmed === "" ? null : trimmed;
     }
 
+    let invitedEmail: string | null = null;
+    if (body?.invitedEmail !== undefined && body?.invitedEmail !== null) {
+      if (typeof body.invitedEmail !== "string") {
+        return NextResponse.json(
+          { error: "Please enter a valid email address." },
+          { status: 400 },
+        );
+      }
+      const trimmedEmail = body.invitedEmail.trim();
+      if (trimmedEmail !== "") {
+        const emailCheck = validateEmail(trimmedEmail);
+        if (!emailCheck.valid) {
+          return NextResponse.json(
+            { error: emailCheck.error },
+            { status: 400 },
+          );
+        }
+        invitedEmail = emailCheck.normalized;
+      }
+    }
+
     const { token, hash } = generateInviteToken();
 
-    const { data, error } = await ctx.supabase
+    let { data, error } = await ctx.supabase
       .from("account_invitations")
       .insert({
         account_id: ctx.accountId,
@@ -227,10 +269,39 @@ export async function POST(request: Request) {
         role,
         created_by_user_id: ctx.userId,
         label,
+        invited_email: invitedEmail,
         expires_at: expiresAt.toISOString(),
       })
-      .select("id, role, label, expires_at, created_at")
+      .select("id, role, label, invited_email, expires_at, created_at")
       .single();
+
+    if (error?.code === "42703") {
+      if (invitedEmail) {
+        return NextResponse.json(
+          {
+            error:
+              "Email-locked invitations require database migration 062_invitation_email_guard.sql. Leave email blank for an open single-use link, or apply migration 062 first.",
+          },
+          { status: 503 },
+        );
+      }
+      const legacyInsert = await ctx.supabase
+        .from("account_invitations")
+        .insert({
+          account_id: ctx.accountId,
+          token_hash: hash,
+          role,
+          created_by_user_id: ctx.userId,
+          label,
+          expires_at: expiresAt.toISOString(),
+        })
+        .select("id, role, label, expires_at, created_at")
+        .single();
+      data = legacyInsert.data
+        ? { ...legacyInsert.data, invited_email: null }
+        : null;
+      error = legacyInsert.error;
+    }
 
     if (error || !data) {
       console.error("[POST /api/account/invitations] insert error:", error);
