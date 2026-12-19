@@ -11,7 +11,7 @@ const fetchWithTimeout: typeof fetch = (input, init) => {
   return fetch(input, { ...init, signal })
 }
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname
 
   // Static/utility routes that never require Supabase session validation.
@@ -150,7 +150,7 @@ export async function middleware(request: NextRequest) {
 
   // Protected pages - redirect to login if not authenticated.
   // Every top-level route under src/app/(dashboard)/ belongs here —
-  // middleware.test.ts reads that directory and fails on a missing one.
+  // proxy.test.ts reads that directory and fails on a missing one.
   const protectedPaths = [
     '/dashboard',
     '/inbox',

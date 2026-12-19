@@ -9,7 +9,7 @@ import { NextRequest } from "next/server";
 // `refreshedCookies` — cookies Supabase writes via setAll() during getUser(),
 //                      i.e. the freshly *rotated* auth token. The whole point
 //                      of the test is that these must survive onto whatever
-//                      response the middleware returns — including redirects.
+//                      response the proxy returns — including redirects.
 let mockUser: { id: string; email?: string; email_confirmed_at?: string | null } | null = null;
 let refreshedCookies: Array<{
   name: string;
@@ -38,7 +38,7 @@ vi.mock("@supabase/ssr", () => ({
 }));
 
 // Imported after the mock is registered.
-const { middleware } = await import("./middleware");
+const { proxy } = await import("./proxy");
 
 beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test.supabase.co";
@@ -55,12 +55,12 @@ const ROTATED = {
   options: { path: "/", httpOnly: true },
 };
 
-describe("middleware — refreshed auth cookies survive redirects", () => {
+describe("proxy — refreshed auth cookies survive redirects", () => {
   it("carries the rotated token when redirecting a signed-in user off /login", async () => {
     mockUser = { id: "user-1", email: "user@example.com", email_confirmed_at: "2026-01-01T00:00:00Z" };
     refreshedCookies = [ROTATED];
 
-    const res = await middleware(
+    const res = await proxy(
       new NextRequest("https://app.test/login"),
     );
 
@@ -79,7 +79,7 @@ describe("middleware — refreshed auth cookies survive redirects", () => {
     // clearing a dead session); those must not be dropped on the redirect.
     refreshedCookies = [{ ...ROTATED, value: "cleared" }];
 
-    const res = await middleware(
+    const res = await proxy(
       new NextRequest("https://app.test/dashboard"),
     );
 
@@ -92,7 +92,7 @@ describe("middleware — refreshed auth cookies survive redirects", () => {
     mockUser = { id: "user-1", email: "user@example.com", email_confirmed_at: "2026-01-01T00:00:00Z" };
     refreshedCookies = [ROTATED];
 
-    const res = await middleware(
+    const res = await proxy(
       new NextRequest("https://app.test/login?invite=abc123"),
     );
 
@@ -104,7 +104,7 @@ describe("middleware — refreshed auth cookies survive redirects", () => {
     mockUser = { id: "user-1", email: "user@example.com", email_confirmed_at: "2026-01-01T00:00:00Z" };
     refreshedCookies = [ROTATED];
 
-    const res = await middleware(
+    const res = await proxy(
       new NextRequest("https://app.test/dashboard"),
     );
 
@@ -117,7 +117,7 @@ describe("middleware — refreshed auth cookies survive redirects", () => {
     mockUser = { id: "user-2", email: "pending@example.com", email_confirmed_at: null };
     refreshedCookies = [ROTATED];
 
-    const res = await middleware(
+    const res = await proxy(
       new NextRequest("https://app.test/dashboard"),
     );
 
@@ -131,17 +131,17 @@ describe("middleware — refreshed auth cookies survive redirects", () => {
   it("keeps /login and /verify-email accessible for unverified sessions (no redirect loop)", async () => {
     mockUser = { id: "user-2", email: "pending@example.com", email_confirmed_at: null };
 
-    const loginRes = await middleware(new NextRequest("https://app.test/login"));
+    const loginRes = await proxy(new NextRequest("https://app.test/login"));
     expect(loginRes.headers.get("location")).toBeNull();
 
-    const verifyRes = await middleware(new NextRequest("https://app.test/verify-email"));
+    const verifyRes = await proxy(new NextRequest("https://app.test/verify-email"));
     expect(verifyRes.headers.get("location")).toBeNull();
   });
 
   it("returns 403 for unverified sessions calling protected WhatsApp APIs", async () => {
     mockUser = { id: "user-2", email: "pending@example.com", email_confirmed_at: null };
 
-    const res = await middleware(
+    const res = await proxy(
       new NextRequest("https://app.test/api/whatsapp/send"),
     );
 
@@ -149,7 +149,7 @@ describe("middleware — refreshed auth cookies survive redirects", () => {
   });
 });
 
-describe("middleware — every dashboard route requires a session", () => {
+describe("proxy — every dashboard route requires a session", () => {
   // Read the route group rather than hard-coding a list, so a new page added
   // under src/app/(dashboard)/ fails here until it is added to
   // protectedPaths. /flows, /agents and /notifications were missed that way
@@ -167,7 +167,7 @@ describe("middleware — every dashboard route requires a session", () => {
   it.each(dashboardRoutes)("redirects a signed-out visitor from %s to /login", async (route) => {
     mockUser = null;
 
-    const res = await middleware(new NextRequest(`https://app.test${route}`));
+    const res = await proxy(new NextRequest(`https://app.test${route}`));
 
     expect(res.status).toBe(307);
     expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
