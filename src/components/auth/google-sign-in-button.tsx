@@ -98,10 +98,10 @@ export function GoogleSignInButton({
       variant="outline"
       disabled={disabled || loading}
       onClick={handleClick}
-      className={`h-10 w-full justify-center gap-2.5 border-[#E4E4E7] bg-white text-[13.5px] font-medium text-[#18181B] hover:bg-[#F7F8FA] hover:text-[#18181B] dark:border-border dark:bg-card dark:text-foreground dark:hover:bg-muted ${className}`}
+      className={`h-10 w-full justify-center gap-2.5 border-border bg-card text-[13.5px] font-medium text-foreground hover:bg-muted hover:text-foreground ${className}`}
     >
       {loading ? (
-        <Loader2 className="h-4 w-4 animate-spin text-[#52525B]" />
+        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
       ) : (
         <GoogleGlyph />
       )}

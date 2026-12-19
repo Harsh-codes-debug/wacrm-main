@@ -100,15 +100,15 @@ export default function ForgotPasswordPage() {
     return (
       <AuthCardShell>
         <div className="text-center">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-[#16A34A]/25 bg-[#16A34A]/10 text-[#16A34A]">
+          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-status-good/25 bg-status-good/10 text-status-good">
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h1 className="text-[20px] font-semibold text-[#18181B] dark:text-foreground">
+          <h1 className="text-[20px] font-semibold text-foreground">
             {t("checkEmailTitle")}
           </h1>
-          <p className="mt-1.5 text-[13.5px] text-[#52525B] dark:text-muted-foreground">
+          <p className="mt-1.5 text-[13.5px] text-muted-foreground">
             If an account exists for{" "}
-            <span className="font-medium text-[#18181B] dark:text-foreground">
+            <span className="font-medium text-foreground">
               {email}
             </span>
             , we&apos;ve sent a password reset link. Check your inbox and open it
@@ -120,14 +120,14 @@ export default function ForgotPasswordPage() {
               variant="outline"
               disabled={cooldown > 0}
               onClick={() => setSuccess(false)}
-              className="h-10 w-full border-[#E4E4E7] text-[#18181B] hover:bg-[#F7F8FA]"
+              className="h-10 w-full border-border bg-card text-foreground hover:bg-muted"
             >
               {cooldown > 0
                 ? `Send again in ${cooldown}s`
                 : "Try another email address"}
             </Button>
             <Link href="/login">
-              <Button className="h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+              <Button className="h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90">
                 {t("backToSignIn")}
               </Button>
             </Link>
@@ -140,10 +140,10 @@ export default function ForgotPasswordPage() {
   return (
     <AuthCardShell>
       <div className="mb-5">
-        <h1 className="text-[22px] font-semibold tracking-tight text-[#18181B] dark:text-foreground">
+        <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
           {t("title")}
         </h1>
-        <p className="mt-1 text-[13.5px] text-[#52525B] dark:text-muted-foreground">
+        <p className="mt-1 text-[13.5px] text-muted-foreground">
           {t("desc")}
         </p>
       </div>
@@ -151,7 +151,7 @@ export default function ForgotPasswordPage() {
       {error && (
         <div
           role="alert"
-          className="mb-4 rounded-md border border-[#DC2626]/25 bg-[#DC2626]/5 px-3 py-2.5 text-[13px] text-[#DC2626]"
+          className="mb-4 rounded-md border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-[13px] text-destructive"
         >
           {error}
         </div>
@@ -174,7 +174,7 @@ export default function ForgotPasswordPage() {
         <Button
           type="submit"
           disabled={loading || cooldown > 0}
-          className="mt-1 h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+          className="mt-1 h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {loading ? (
             <>
@@ -191,7 +191,7 @@ export default function ForgotPasswordPage() {
 
       <Link
         href="/login"
-        className="mt-5 flex items-center justify-center gap-1.5 text-[13px] font-medium text-[#52525B] hover:text-[#18181B] dark:text-muted-foreground dark:hover:text-foreground"
+        className="mt-5 flex items-center justify-center gap-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         {t("backToSignIn")}

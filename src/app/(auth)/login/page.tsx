@@ -159,10 +159,10 @@ function LoginPageInner() {
   return (
     <AuthCardShell>
       <div className="mb-5">
-        <h1 className="text-[22px] font-semibold tracking-tight text-[#18181B] dark:text-foreground">
+        <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
           {inviteToken ? t("titleAccept") : "Sign in"}
         </h1>
-        <p className="mt-1 text-[13.5px] text-[#52525B] dark:text-muted-foreground">
+        <p className="mt-1 text-[13.5px] text-muted-foreground">
           {inviteToken
             ? t("descAccept")
             : "Access your El Colonia CRM workspace"}
@@ -172,7 +172,7 @@ function LoginPageInner() {
       {linkErrorMessage && !error && (
         <div
           role="alert"
-          className="mb-4 rounded-md border border-[#D97706]/30 bg-[#D97706]/10 px-3 py-2.5 text-[13px] text-[#92400E] dark:text-amber-300"
+          className="mb-4 rounded-md border border-status-warning/30 bg-status-warning/10 px-3 py-2.5 text-[13px] text-amber-800 dark:text-amber-300"
         >
           {linkErrorMessage}
         </div>
@@ -181,13 +181,13 @@ function LoginPageInner() {
       {error && (
         <div
           role="alert"
-          className="mb-4 space-y-2 rounded-md border border-[#DC2626]/25 bg-[#DC2626]/5 px-3 py-2.5 text-[13px] text-[#DC2626]"
+          className="mb-4 space-y-2 rounded-md border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-[13px] text-destructive"
         >
           <p>{error}</p>
           {verifyLinkHref && (
             <Link
               href={verifyLinkHref}
-              className="inline-block font-medium text-[#2563EB] underline underline-offset-2 hover:text-[#1D4ED8]"
+              className="inline-block font-medium text-primary underline underline-offset-2 hover:text-primary/80"
             >
               Resend verification email
             </Link>
@@ -206,7 +206,7 @@ function LoginPageInner() {
           type="button"
           variant="outline"
           disabled={loading || demoLoading}
-          className="mt-2 h-10 w-full border-[#E4E4E7] bg-white text-[#18181B] hover:bg-[#F7F8FA]"
+          className="mt-2 h-10 w-full border-border bg-card text-foreground hover:bg-muted"
           onClick={async () => {
             try {
               const supabase = createClient();
@@ -247,13 +247,13 @@ function LoginPageInner() {
           <div className="flex items-center justify-between">
             <Label
               htmlFor="login-password"
-              className="text-[13px] font-medium text-[#18181B] dark:text-foreground"
+              className="text-[13px] font-medium text-foreground"
             >
               {t("passwordLabel")}
             </Label>
             <Link
               href="/forgot-password"
-              className="text-[12.5px] font-medium text-[#2563EB] hover:underline"
+              className="text-[12.5px] font-medium text-primary hover:underline"
             >
               {t("forgotPassword")}
             </Link>
@@ -275,7 +275,7 @@ function LoginPageInner() {
         <Button
           type="submit"
           disabled={loading || demoLoading}
-          className="mt-1 h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+          className="mt-1 h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {loading ? (
             <>
@@ -296,18 +296,18 @@ function LoginPageInner() {
             variant="outline"
             disabled={demoLoading || loading}
             onClick={handleEnterDemo}
-            className="h-10 w-full border-[#E4E4E7] text-[#18181B] hover:bg-[#F7F8FA] dark:border-border dark:text-foreground dark:hover:bg-muted"
+            className="h-10 w-full border-border bg-card text-foreground hover:bg-muted"
           >
             {demoLoading ? "Opening demo…" : "Explore demo mode"}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
-          <p className="mt-2 text-center text-[12px] text-[#52525B] dark:text-muted-foreground">
+          <p className="mt-2 text-center text-[12px] text-muted-foreground">
             Fictional sample data · Live WhatsApp &amp; WooCommerce disabled
           </p>
         </>
       )}
 
-      <p className="mt-5 text-center text-[13px] text-[#52525B] dark:text-muted-foreground">
+      <p className="mt-5 text-center text-[13px] text-muted-foreground">
         {t("noAccount")}{" "}
         <Link
           href={
@@ -315,7 +315,7 @@ function LoginPageInner() {
               ? `/signup?invite=${encodeURIComponent(inviteToken)}`
               : "/signup"
           }
-          className="font-medium text-[#2563EB] hover:underline"
+          className="font-medium text-primary hover:underline"
         >
           {t("createAccount")}
         </Link>

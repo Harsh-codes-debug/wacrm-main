@@ -92,7 +92,7 @@ export default function ResetPasswordPage() {
   if (status === "checking") {
     return (
       <AuthCardShell>
-        <div className="flex items-center justify-center gap-2 py-8 text-[13.5px] text-[#52525B] dark:text-muted-foreground">
+        <div className="flex items-center justify-center gap-2 py-8 text-[13.5px] text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           {t("checking")}
         </div>
@@ -104,25 +104,25 @@ export default function ResetPasswordPage() {
     return (
       <AuthCardShell>
         <div className="text-center">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-[#D97706]/30 bg-[#D97706]/10 text-[#D97706]">
+          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-status-warning/30 bg-status-warning/10 text-status-warning">
             <MailX className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h1 className="text-[20px] font-semibold text-[#18181B] dark:text-foreground">
+          <h1 className="text-[20px] font-semibold text-foreground">
             {t("expiredTitle")}
           </h1>
-          <p className="mt-1.5 text-[13.5px] text-[#52525B] dark:text-muted-foreground">
+          <p className="mt-1.5 text-[13.5px] text-muted-foreground">
             {AUTH_ERROR_MESSAGES.expiredVerificationLink}
           </p>
           <div className="mt-5 flex flex-col gap-2.5">
             <Link href="/forgot-password">
-              <Button className="h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+              <Button className="h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90">
                 {t("requestNewLink")}
               </Button>
             </Link>
             <Link href="/login">
               <Button
                 variant="outline"
-                className="h-10 w-full border-[#E4E4E7] text-[#18181B] hover:bg-[#F7F8FA]"
+                className="h-10 w-full border-border bg-card text-foreground hover:bg-muted"
               >
                 {t("backToSignIn")}
               </Button>
@@ -137,17 +137,17 @@ export default function ResetPasswordPage() {
     return (
       <AuthCardShell>
         <div className="text-center">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-[#16A34A]/25 bg-[#16A34A]/10 text-[#16A34A]">
+          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-status-good/25 bg-status-good/10 text-status-good">
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h1 className="text-[20px] font-semibold text-[#18181B] dark:text-foreground">
+          <h1 className="text-[20px] font-semibold text-foreground">
             {t("successTitle")}
           </h1>
-          <p className="mt-1.5 text-[13.5px] text-[#52525B] dark:text-muted-foreground">
+          <p className="mt-1.5 text-[13.5px] text-muted-foreground">
             {t("successDesc")}
           </p>
           <Button
-            className="mt-5 h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+            className="mt-5 h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90"
             onClick={() => {
               // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full reload so auth cookies reach middleware
               window.location.href = "/dashboard";
@@ -163,10 +163,10 @@ export default function ResetPasswordPage() {
   return (
     <AuthCardShell>
       <div className="mb-5">
-        <h1 className="text-[22px] font-semibold tracking-tight text-[#18181B] dark:text-foreground">
+        <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
           {t("title")}
         </h1>
-        <p className="mt-1 text-[13.5px] text-[#52525B] dark:text-muted-foreground">
+        <p className="mt-1 text-[13.5px] text-muted-foreground">
           {t("desc")}
         </p>
       </div>
@@ -174,7 +174,7 @@ export default function ResetPasswordPage() {
       {error && (
         <div
           role="alert"
-          className="mb-4 rounded-md border border-[#DC2626]/25 bg-[#DC2626]/5 px-3 py-2.5 text-[13px] text-[#DC2626]"
+          className="mb-4 rounded-md border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-[13px] text-destructive"
         >
           {error}
         </div>
@@ -184,7 +184,7 @@ export default function ResetPasswordPage() {
         <div className="space-y-1.5">
           <Label
             htmlFor="reset-password"
-            className="text-[13px] font-medium text-[#18181B] dark:text-foreground"
+            className="text-[13px] font-medium text-foreground"
           >
             {t("passwordLabel")}
           </Label>
@@ -207,7 +207,7 @@ export default function ResetPasswordPage() {
         <div className="space-y-1.5">
           <Label
             htmlFor="reset-confirm-password"
-            className="text-[13px] font-medium text-[#18181B] dark:text-foreground"
+            className="text-[13px] font-medium text-foreground"
           >
             {t("confirmPasswordLabel")}
           </Label>
@@ -228,7 +228,7 @@ export default function ResetPasswordPage() {
         <Button
           type="submit"
           disabled={saving}
-          className="mt-1 h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+          className="mt-1 h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {saving ? (
             <>

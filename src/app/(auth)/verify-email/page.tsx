@@ -170,17 +170,17 @@ function VerifyEmailInner() {
   return (
     <AuthCardShell>
       <div className="mb-5 text-center">
-        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-[#E4E4E7] bg-[#F7F8FA] text-[#2563EB] dark:border-border dark:bg-muted">
+        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-muted text-primary">
           <MailCheck className="h-5 w-5" aria-hidden="true" />
         </div>
-        <h1 className="text-[22px] font-semibold tracking-tight text-[#18181B] dark:text-foreground">
+        <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
           Check your email
         </h1>
-        <p className="mt-1.5 text-[13.5px] text-[#52525B] dark:text-muted-foreground">
+        <p className="mt-1.5 text-[13.5px] text-muted-foreground">
           {initialEmail ? (
             <>
               We sent a verification link to{" "}
-              <span className="font-medium text-[#18181B] dark:text-foreground">
+              <span className="font-medium text-foreground">
                 {initialEmail}
               </span>
               . Open it to activate your account before accessing the CRM.
@@ -194,7 +194,7 @@ function VerifyEmailInner() {
       {error && (
         <div
           role="alert"
-          className="mb-4 rounded-md border border-[#DC2626]/25 bg-[#DC2626]/5 px-3 py-2.5 text-[13px] text-[#DC2626]"
+          className="mb-4 rounded-md border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-[13px] text-destructive"
         >
           {error}
         </div>
@@ -203,7 +203,7 @@ function VerifyEmailInner() {
       {notice && (
         <div
           role="status"
-          className="mb-4 flex items-start gap-2 rounded-md border border-[#16A34A]/25 bg-[#16A34A]/5 px-3 py-2.5 text-[13px] text-[#15803D] dark:text-emerald-300"
+          className="mb-4 flex items-start gap-2 rounded-md border border-status-good/25 bg-status-good/10 px-3 py-2.5 text-[13px] text-emerald-700 dark:text-emerald-300"
         >
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{notice}</span>
@@ -227,7 +227,7 @@ function VerifyEmailInner() {
         <Button
           type="submit"
           disabled={resending || cooldown > 0}
-          className="h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+          className="h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {resending ? (
             <>
@@ -250,7 +250,7 @@ function VerifyEmailInner() {
         variant="outline"
         disabled={checking}
         onClick={handleCheckVerified}
-        className="mt-2.5 h-10 w-full border-[#E4E4E7] text-[#18181B] hover:bg-[#F7F8FA] dark:border-border dark:text-foreground dark:hover:bg-muted"
+        className="mt-2.5 h-10 w-full border-border bg-card text-foreground hover:bg-muted"
       >
         {checking ? (
           <>
@@ -270,7 +270,7 @@ function VerifyEmailInner() {
         onError={(msg) => setError(msg)}
       />
 
-      <p className="mt-3 text-center text-[12px] text-[#52525B] dark:text-muted-foreground">
+      <p className="mt-3 text-center text-[12px] text-muted-foreground">
         Didn&apos;t see the email? Check your Spam/Promotions folder, or wait a minute before resending.
       </p>
 
@@ -280,7 +280,7 @@ function VerifyEmailInner() {
             ? `/login?invite=${encodeURIComponent(inviteToken)}`
             : "/login"
         }
-        className="mt-5 flex items-center justify-center gap-1.5 text-[13px] font-medium text-[#52525B] hover:text-[#18181B] dark:text-muted-foreground dark:hover:text-foreground"
+        className="mt-5 flex items-center justify-center gap-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         Back to sign in

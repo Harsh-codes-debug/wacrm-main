@@ -205,10 +205,10 @@ export default function JoinPage() {
   // ----- Loading state -----
   if (peek === null || authedUser === undefined) {
     return shellWrap(
-      <Card className="w-full border-[#E4E4E7] bg-white shadow-xs dark:border-border dark:bg-card">
+      <Card className="w-full border-border bg-card shadow-xs">
         <CardContent className="flex flex-col items-center gap-3 py-12">
-          <Loader2 className="size-6 animate-spin text-[#2563EB]" />
-          <p className="text-[13.5px] text-[#52525B] dark:text-muted-foreground">
+          <Loader2 className="size-6 animate-spin text-primary" />
+          <p className="text-[13.5px] text-muted-foreground">
             {t('verifying')}
           </p>
         </CardContent>
@@ -220,15 +220,15 @@ export default function JoinPage() {
   if (!peek.ok) {
     const failKey = FAIL_KEY[peek.reason];
     return shellWrap(
-      <Card className="w-full border-[#E4E4E7] bg-white shadow-xs dark:border-border dark:bg-card">
+      <Card className="w-full border-border bg-card shadow-xs">
         <CardHeader className="items-center text-center">
-          <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-lg border border-[#DC2626]/25 bg-[#DC2626]/5">
-            <MailX className="h-5 w-5 text-[#DC2626]" />
+          <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-lg border border-destructive/25 bg-destructive/5">
+            <MailX className="h-5 w-5 text-destructive" />
           </div>
-          <CardTitle className="text-[20px] font-semibold text-[#18181B] dark:text-foreground">
+          <CardTitle className="text-[20px] font-semibold text-foreground">
             {t(`fail.${failKey}Title`)}
           </CardTitle>
-          <CardDescription className="text-[13.5px] text-[#52525B] dark:text-muted-foreground">
+          <CardDescription className="text-[13.5px] text-muted-foreground">
             {t(`fail.${failKey}Body`)}
           </CardDescription>
         </CardHeader>
@@ -237,14 +237,14 @@ export default function JoinPage() {
             <>
               <Button
                 onClick={loadPeekAndAuth}
-                className="h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+                className="h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 {t('tryAgain')}
               </Button>
               <Link href="/signup">
                 <Button
                   variant="outline"
-                  className="h-10 w-full border-[#E4E4E7] text-[#18181B] hover:bg-[#F7F8FA]"
+                  className="h-10 w-full border-border bg-card text-foreground hover:bg-muted"
                 >
                   {t('createNewAccount')}
                 </Button>
@@ -253,14 +253,14 @@ export default function JoinPage() {
           ) : (
             <>
               <Link href="/signup">
-                <Button className="h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+                <Button className="h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90">
                   {t('createNewAccount')}
                 </Button>
               </Link>
               <Link href="/login">
                 <Button
                   variant="outline"
-                  className="h-10 w-full border-[#E4E4E7] text-[#18181B] hover:bg-[#F7F8FA]"
+                  className="h-10 w-full border-border bg-card text-foreground hover:bg-muted"
                 >
                   {t('signIn')}
                 </Button>
@@ -282,16 +282,16 @@ export default function JoinPage() {
 
   const inviteHeader = (
     <CardHeader className="items-center text-center">
-      <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-lg border border-[#E4E4E7] bg-[#F7F8FA] text-[#2563EB] dark:border-border dark:bg-muted">
+      <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-muted text-primary">
         <UsersRound className="h-5 w-5" />
       </div>
-      <CardTitle className="text-[20px] font-semibold text-[#18181B] dark:text-foreground">
+      <CardTitle className="text-[20px] font-semibold text-foreground">
         {t.rich('invitedTo', {
           name: peek.account_name,
-          account: (chunks) => <span className="text-[#2563EB]">{chunks}</span>,
+          account: (chunks) => <span className="text-primary">{chunks}</span>,
         })}
       </CardTitle>
-      <CardDescription className="text-[13.5px] text-[#52525B] dark:text-muted-foreground">
+      <CardDescription className="text-[13.5px] text-muted-foreground">
         {t.rich('joinAs', {
           role: tRoles(peek.role),
           date: new Date(peek.expires_at).toLocaleDateString(undefined, {
@@ -300,17 +300,17 @@ export default function JoinPage() {
             day: 'numeric',
           }),
           badge: (chunks) => (
-            <span className="inline-flex items-center gap-1 font-medium text-[#18181B] dark:text-foreground">
-              <ShieldCheck className="size-3.5 text-[#2563EB]" />
+            <span className="inline-flex items-center gap-1 font-medium text-foreground">
+              <ShieldCheck className="size-3.5 text-primary" />
               {chunks}
             </span>
           ),
         })}
       </CardDescription>
       {invitedEmail && (
-        <p className="mt-1 rounded-md border border-[#E4E4E7] bg-[#F7F8FA] px-2.5 py-1 text-[12px] text-[#52525B] dark:border-border dark:bg-muted dark:text-muted-foreground">
+        <p className="mt-1 rounded-md border border-border bg-muted px-2.5 py-1 text-[12px] text-muted-foreground">
           Invitation reserved for{' '}
-          <span className="font-medium text-[#18181B] dark:text-foreground">
+          <span className="font-medium text-foreground">
             {invitedEmail}
           </span>
         </p>
@@ -325,17 +325,17 @@ export default function JoinPage() {
     if (token) verifyQs.set('invite', token);
 
     return shellWrap(
-      <Card className="w-full border-[#E4E4E7] bg-white shadow-xs dark:border-border dark:bg-card">
+      <Card className="w-full border-border bg-card shadow-xs">
         {inviteHeader}
         <CardContent className="flex flex-col gap-3">
-          <div className="flex items-start gap-2 rounded-md border border-[#D97706]/30 bg-[#D97706]/10 px-3 py-2.5 text-[13px] text-[#92400E] dark:text-amber-200">
+          <div className="flex items-start gap-2 rounded-md border border-status-warning/30 bg-status-warning/10 px-3 py-2.5 text-[13px] text-amber-800 dark:text-amber-200">
             <MailCheck className="mt-0.5 size-4 shrink-0" />
             <span>
               Verify your email address ({authedUser.email || 'current account'}) before accepting this invitation.
             </span>
           </div>
           <Link href={`/verify-email?${verifyQs.toString()}`}>
-            <Button className="h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+            <Button className="h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90">
               Go to email verification
             </Button>
           </Link>
@@ -343,7 +343,7 @@ export default function JoinPage() {
             variant="outline"
             onClick={handleSignOutAndRetry}
             disabled={signingOut}
-            className="h-10 w-full border-[#E4E4E7] text-[#18181B] hover:bg-[#F7F8FA]"
+            className="h-10 w-full border-border bg-card text-foreground hover:bg-muted"
           >
             <LogOut className="size-4" />
             {signingOut ? t('signingOut') : 'Switch account'}
@@ -356,12 +356,12 @@ export default function JoinPage() {
   // ----- Signed in, wrong account for email-locked invitation -----
   if (authedUser && emailMismatch) {
     return shellWrap(
-      <Card className="w-full border-[#E4E4E7] bg-white shadow-xs dark:border-border dark:bg-card">
+      <Card className="w-full border-border bg-card shadow-xs">
         {inviteHeader}
         <CardContent className="flex flex-col gap-3">
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-md border border-[#DC2626]/25 bg-[#DC2626]/5 px-3 py-2.5 text-[13px] text-[#DC2626]"
+            className="flex items-start gap-2 rounded-md border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-[13px] text-destructive"
           >
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             <span>
@@ -379,7 +379,7 @@ export default function JoinPage() {
             variant="outline"
             onClick={handleSignOutAndRetry}
             disabled={signingOut}
-            className="h-10 w-full border-[#E4E4E7] text-[#18181B] hover:bg-[#F7F8FA]"
+            className="h-10 w-full border-border bg-card text-foreground hover:bg-muted"
           >
             {signingOut ? (
               <>
@@ -394,7 +394,7 @@ export default function JoinPage() {
             )}
           </Button>
           {authError && (
-            <p role="alert" className="text-center text-[12.5px] text-[#DC2626]">
+            <p role="alert" className="text-center text-[12.5px] text-destructive">
               {authError}
             </p>
           )}
@@ -407,21 +407,21 @@ export default function JoinPage() {
   if (authedUser) {
     return shellWrap(
       <>
-        <Card className="w-full border-[#E4E4E7] bg-white shadow-xs dark:border-border dark:bg-card">
+        <Card className="w-full border-border bg-card shadow-xs">
           {inviteHeader}
           <CardContent className="flex flex-col gap-3">
             {authError && (
               <div
                 role="alert"
-                className="rounded-md border border-[#DC2626]/25 bg-[#DC2626]/5 px-3 py-2.5 text-[13px] text-[#DC2626]"
+                className="rounded-md border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-[13px] text-destructive"
               >
                 {authError}
               </div>
             )}
 
-            <p className="text-center text-[12.5px] text-[#52525B] dark:text-muted-foreground">
+            <p className="text-center text-[12.5px] text-muted-foreground">
               Signed in as{' '}
-              <span className="font-medium text-[#18181B] dark:text-foreground">
+              <span className="font-medium text-foreground">
                 {authedUser.email}
               </span>
             </p>
@@ -429,7 +429,7 @@ export default function JoinPage() {
             <Button
               onClick={handleAccept}
               disabled={accepting}
-              className="h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+              className="h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90"
             >
               {accepting ? (
                 <>
@@ -444,7 +444,7 @@ export default function JoinPage() {
               )}
             </Button>
 
-            <p className="text-center text-[12px] text-[#52525B] dark:text-muted-foreground">
+            <p className="text-center text-[12px] text-muted-foreground">
               {t('acceptNote', { name: peek.account_name })}
             </p>
 
@@ -452,7 +452,7 @@ export default function JoinPage() {
               type="button"
               onClick={handleSignOutAndRetry}
               disabled={signingOut}
-              className="mx-auto text-[12.5px] font-medium text-[#52525B] hover:text-[#18181B] hover:underline disabled:opacity-50"
+              className="mx-auto text-[12.5px] font-medium text-muted-foreground hover:text-foreground hover:underline disabled:opacity-50"
             >
               {signingOut ? t('signingOut') : 'Not you? Switch account'}
             </button>
@@ -465,22 +465,22 @@ export default function JoinPage() {
             if (!open) setConflictMessage(null);
           }}
         >
-          <DialogContent className="border-[#E4E4E7] bg-white sm:max-w-md dark:border-border dark:bg-popover">
+          <DialogContent className="border-border bg-popover sm:max-w-md">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-[#18181B] dark:text-popover-foreground">
-                <AlertTriangle className="size-4 text-[#D97706]" />
+              <DialogTitle className="flex items-center gap-2 text-popover-foreground">
+                <AlertTriangle className="size-4 text-status-warning" />
                 {t('conflictTitle', { name: peek.account_name })}
               </DialogTitle>
-              <DialogDescription className="text-[#52525B] dark:text-muted-foreground">
+              <DialogDescription className="text-muted-foreground">
                 {conflictMessage}
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-2 py-2 text-[12.5px] text-[#52525B] dark:text-muted-foreground">
+            <div className="space-y-2 py-2 text-[12.5px] text-muted-foreground">
               <p>
                 {t.rich('conflictBody', {
                   name: peek.account_name,
                   account: (chunks) => (
-                    <span className="font-medium text-[#18181B] dark:text-popover-foreground">
+                    <span className="font-medium text-popover-foreground">
                       {chunks}
                     </span>
                   ),
@@ -491,14 +491,14 @@ export default function JoinPage() {
               <Button
                 variant="outline"
                 onClick={() => setConflictMessage(null)}
-                className="border-[#E4E4E7] text-[#18181B] hover:bg-[#F7F8FA]"
+                className="border-border bg-card text-foreground hover:bg-muted"
               >
                 {t('staySignedIn')}
               </Button>
               <Button
                 onClick={handleSignOutAndRetry}
                 disabled={signingOut}
-                className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+                className="bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 {signingOut ? (
                   <>
@@ -518,13 +518,13 @@ export default function JoinPage() {
 
   // ----- Not authed: offer Google OAuth, Signup, and Login -----
   return shellWrap(
-    <Card className="w-full border-[#E4E4E7] bg-white shadow-xs dark:border-border dark:bg-card">
+    <Card className="w-full border-border bg-card shadow-xs">
       {inviteHeader}
       <CardContent className="flex flex-col gap-2.5">
         {authError && (
           <div
             role="alert"
-            className="rounded-md border border-[#DC2626]/25 bg-[#DC2626]/5 px-3 py-2.5 text-[13px] text-[#DC2626]"
+            className="rounded-md border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-[13px] text-destructive"
           >
             {authError}
           </div>
@@ -539,14 +539,14 @@ export default function JoinPage() {
         <AuthDivider label="or continue with email" />
 
         <Link href={`/signup?invite=${encodeURIComponent(token!)}`}>
-          <Button className="h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+          <Button className="h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90">
             {t('createAndJoin')}
           </Button>
         </Link>
         <Link href={`/login?invite=${encodeURIComponent(token!)}`}>
           <Button
             variant="outline"
-            className="h-10 w-full border-[#E4E4E7] text-[#18181B] hover:bg-[#F7F8FA]"
+            className="h-10 w-full border-border bg-card text-foreground hover:bg-muted"
           >
             {t('haveAccount')}
           </Button>

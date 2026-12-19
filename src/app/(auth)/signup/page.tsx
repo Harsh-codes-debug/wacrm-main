@@ -139,10 +139,10 @@ function SignupPageInner() {
   return (
     <AuthCardShell>
       <div className="mb-5">
-        <h1 className="text-[22px] font-semibold tracking-tight text-[#18181B] dark:text-foreground">
+        <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
           {inviteToken ? t("titleJoin") : t("title")}
         </h1>
-        <p className="mt-1 text-[13.5px] text-[#52525B] dark:text-muted-foreground">
+        <p className="mt-1 text-[13.5px] text-muted-foreground">
           {inviteToken ? t("descJoin") : t("desc")}
         </p>
       </div>
@@ -150,7 +150,7 @@ function SignupPageInner() {
       {error && (
         <div
           role="alert"
-          className="mb-4 rounded-md border border-[#DC2626]/25 bg-[#DC2626]/5 px-3 py-2.5 text-[13px] text-[#DC2626]"
+          className="mb-4 rounded-md border border-destructive/25 bg-destructive/5 px-3 py-2.5 text-[13px] text-destructive"
         >
           {error}
         </div>
@@ -168,7 +168,7 @@ function SignupPageInner() {
         <div className="space-y-1.5">
           <Label
             htmlFor="signup-full-name"
-            className="text-[13px] font-medium text-[#18181B] dark:text-foreground"
+            className="text-[13px] font-medium text-foreground"
           >
             {t("fullNameLabel")}
           </Label>
@@ -185,13 +185,13 @@ function SignupPageInner() {
             disabled={loading}
             aria-invalid={Boolean(nameError)}
             aria-describedby={nameError ? "signup-full-name-error" : undefined}
-            className="h-10 border-[#E4E4E7] bg-white text-[#18181B] placeholder:text-[#71717A] focus-visible:border-[#2563EB] focus-visible:ring-[#2563EB]/30 dark:border-border dark:bg-card dark:text-foreground"
+            className="h-10 border-border bg-background text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/30"
           />
           {nameError && (
             <p
               id="signup-full-name-error"
               role="alert"
-              className="text-[12px] font-medium text-[#DC2626]"
+              className="text-[12px] font-medium text-destructive"
             >
               {nameError}
             </p>
@@ -214,7 +214,7 @@ function SignupPageInner() {
         <div className="space-y-1.5">
           <Label
             htmlFor="signup-password"
-            className="text-[13px] font-medium text-[#18181B] dark:text-foreground"
+            className="text-[13px] font-medium text-foreground"
           >
             {t("passwordLabel")}
           </Label>
@@ -237,7 +237,7 @@ function SignupPageInner() {
         <div className="space-y-1.5">
           <Label
             htmlFor="signup-confirm-password"
-            className="text-[13px] font-medium text-[#18181B] dark:text-foreground"
+            className="text-[13px] font-medium text-foreground"
           >
             {t("confirmPasswordLabel")}
           </Label>
@@ -258,7 +258,7 @@ function SignupPageInner() {
         <Button
           type="submit"
           disabled={loading}
-          className="mt-1 h-10 w-full bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+          className="mt-1 h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90"
         >
           {loading ? (
             <>
@@ -271,7 +271,7 @@ function SignupPageInner() {
         </Button>
       </form>
 
-      <p className="mt-5 text-center text-[13px] text-[#52525B] dark:text-muted-foreground">
+      <p className="mt-5 text-center text-[13px] text-muted-foreground">
         {t("haveAccount")}{" "}
         <Link
           href={
@@ -279,7 +279,7 @@ function SignupPageInner() {
               ? `/login?invite=${encodeURIComponent(inviteToken)}`
               : "/login"
           }
-          className="font-medium text-[#2563EB] hover:underline"
+          className="font-medium text-primary hover:underline"
         >
           {t("signIn")}
         </Link>

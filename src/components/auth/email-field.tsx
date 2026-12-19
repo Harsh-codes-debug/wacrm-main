@@ -38,7 +38,7 @@ export function EmailField({
     <div className="space-y-1.5">
       <Label
         htmlFor={id}
-        className="text-[13px] font-medium text-[#18181B] dark:text-foreground"
+        className="text-[13px] font-medium text-foreground"
       >
         {label}
       </Label>
@@ -64,13 +64,13 @@ export function EmailField({
         required={required}
         aria-invalid={Boolean(error)}
         aria-describedby={describedBy}
-        className="h-10 border-[#E4E4E7] bg-white text-[#18181B] placeholder:text-[#71717A] focus-visible:border-[#2563EB] focus-visible:ring-[#2563EB]/30 dark:border-border dark:bg-card dark:text-foreground"
+        className="h-10 border-border bg-background text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/30"
       />
       {error && (
         <p
           id={errorId}
           role="alert"
-          className="text-[12px] font-medium text-[#DC2626]"
+          className="text-[12px] font-medium text-destructive"
         >
           {error}
         </p>
@@ -78,13 +78,13 @@ export function EmailField({
       {suggestion && (
         <p
           id={hintId}
-          className="text-[12px] text-[#52525B] dark:text-muted-foreground"
+          className="text-[12px] text-muted-foreground"
         >
           Did you mean{" "}
           <button
             type="button"
             onClick={() => onChange(suggestion)}
-            className="font-medium text-[#2563EB] underline-offset-2 hover:underline"
+            className="font-medium text-primary underline-offset-2 hover:underline"
           >
             {suggestion}
           </button>

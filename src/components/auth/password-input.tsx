@@ -53,7 +53,7 @@ export function PasswordInput({
           disabled={disabled}
           aria-invalid={Boolean(error)}
           aria-describedby={ariaDescribedBy}
-          className="h-10 pr-10 border-[#E4E4E7] bg-white text-[#18181B] placeholder:text-[#71717A] focus-visible:ring-[#2563EB]/30 focus-visible:border-[#2563EB] dark:border-border dark:bg-card dark:text-foreground"
+          className="h-10 pr-10 border-border bg-background text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/30"
         />
         <button
           type="button"
@@ -61,7 +61,7 @@ export function PasswordInput({
           disabled={disabled}
           aria-label={visible ? "Hide password" : "Show password"}
           aria-pressed={visible}
-          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-[#52525B] transition-colors hover:text-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 disabled:opacity-50 dark:text-muted-foreground dark:hover:text-foreground"
+          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50"
         >
           {visible ? (
             <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -75,7 +75,7 @@ export function PasswordInput({
         <p
           id={errorId}
           role="alert"
-          className="text-[12px] font-medium text-[#DC2626]"
+          className="text-[12px] font-medium text-destructive"
         >
           {error}
         </p>
@@ -97,7 +97,7 @@ function PasswordStrengthMeter({
 }) {
   if (!password) {
     return (
-      <p id={id} className="text-[12px] text-[#52525B] dark:text-muted-foreground">
+      <p id={id} className="text-[12px] text-muted-foreground">
         At least {MIN_PASSWORD_LENGTH} characters with letters and numbers.
       </p>
     );
@@ -106,20 +106,20 @@ function PasswordStrengthMeter({
   const strength = evaluatePasswordStrength(password);
   const barColor =
     strength.score >= 4
-      ? "bg-[#16A34A]"
+      ? "bg-status-good"
       : strength.score === 3
-        ? "bg-[#2563EB]"
+        ? "bg-primary"
         : strength.score === 2
-          ? "bg-[#D97706]"
-          : "bg-[#DC2626]";
+          ? "bg-status-warning"
+          : "bg-destructive";
   const labelColor =
     strength.score >= 4
-      ? "text-[#16A34A]"
+      ? "text-status-good"
       : strength.score === 3
-        ? "text-[#2563EB]"
+        ? "text-primary"
         : strength.score === 2
-          ? "text-[#D97706]"
-          : "text-[#DC2626]";
+          ? "text-status-warning"
+          : "text-destructive";
 
   return (
     <div id={id} className="space-y-1">
@@ -128,17 +128,13 @@ function PasswordStrengthMeter({
           <div
             key={segment}
             className={`h-1 flex-1 rounded-full transition-colors ${
-              strength.score >= segment
-                ? barColor
-                : "bg-[#E4E4E7] dark:bg-border"
+              strength.score >= segment ? barColor : "bg-border"
             }`}
           />
         ))}
       </div>
       <div className="flex items-center justify-between gap-2 text-[11.5px]">
-        <span className="text-[#52525B] dark:text-muted-foreground">
-          {strength.feedback}
-        </span>
+        <span className="text-muted-foreground">{strength.feedback}</span>
         <span className={`shrink-0 font-medium ${labelColor}`}>
           {strength.label}
         </span>
