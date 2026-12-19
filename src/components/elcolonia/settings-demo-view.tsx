@@ -58,12 +58,20 @@ function SettingsDemoInner({ initialTab }: { initialTab: TabKey }) {
         <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
           Settings
         </h1>
-        <Link
-          href="/integrations"
-          className="text-[12.5px] font-medium text-muted-foreground hover:text-foreground hover:underline"
-        >
-          Manage API integrations →
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href="/agents"
+            className="text-[12.5px] font-medium text-muted-foreground hover:text-foreground hover:underline"
+          >
+            AI Assistant (optional) →
+          </Link>
+          <Link
+            href="/integrations"
+            className="text-[12.5px] font-medium text-muted-foreground hover:text-foreground hover:underline"
+          >
+            Manage API integrations →
+          </Link>
+        </div>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[200px_minmax(0,1fr)]">

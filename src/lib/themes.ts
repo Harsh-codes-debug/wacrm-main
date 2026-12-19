@@ -2,9 +2,9 @@ export const THEME_IDS = ["neutral", "emerald", "blue", "slate"] as const;
 
 export type ThemeId = (typeof THEME_IDS)[number];
 
-export const DEFAULT_THEME: ThemeId = "neutral";
+export const DEFAULT_THEME: ThemeId = "blue";
 
-export const STORAGE_KEY = "elcolonia.crm.theme.v2";
+export const STORAGE_KEY = "elcolonia.crm.theme.v3";
 
 export const MODES = ["light", "dark"] as const;
 

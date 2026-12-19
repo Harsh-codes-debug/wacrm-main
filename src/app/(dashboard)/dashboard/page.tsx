@@ -29,6 +29,7 @@ import { OverviewHeader } from '@/components/dashboard/overview-header'
 import { PipelineCard } from '@/components/dashboard/pipeline-card'
 import { ReplyQueueCard } from '@/components/dashboard/reply-queue-card'
 import { SetupChecklist } from '@/components/dashboard/setup-checklist'
+import { OwnerOnboardingChecklist } from '@/components/elcolonia/owner-onboarding-checklist'
 import { useDemo } from '@/lib/demo/demo-store'
 import { OverviewView } from '@/components/elcolonia/overview-view'
 import { TeamCard } from '@/components/dashboard/team-card'
@@ -51,7 +52,7 @@ function DashboardPageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const range = parseOverviewRange(searchParams.get('range'))
-  const { defaultCurrency, profile } = useAuth()
+  const { defaultCurrency, profile, accountRole } = useAuth()
 
   const [overview, setOverview] = useState<DashboardOverview | null>(null)
   const [failed, setFailed] = useState(false)
@@ -154,6 +155,8 @@ function DashboardPageInner() {
         range={range}
         onRangeChange={handleRangeChange}
       />
+
+      <OwnerOnboardingChecklist accountId={profile?.account_id} role={accountRole} />
 
       {data && needsSetup(data.setup) ? (
         <SetupChecklist setup={data.setup} />

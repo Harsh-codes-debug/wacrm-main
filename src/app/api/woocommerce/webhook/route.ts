@@ -7,10 +7,10 @@ import { verifyWooWebhookSignature } from "@/lib/woocommerce/webhook-signature";
 import type { WooCommerceOrderRaw, WooCommerceProductRaw } from "@/lib/woocommerce/types";
 
 function getAdminClient() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-  );
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key);
 }
 
 /**
@@ -48,9 +48,15 @@ export async function POST(req: Request) {
   }
 
   const supabase = getAdminClient();
+  if (!supabase) {
+    return NextResponse.json(
+      { error: "Database is not configured for webhook ingestion." },
+      { status: 503 },
+    );
+  }
   const { data: cfg } = await supabase
     .from("ec_integration_configs")
-    .select("webhook_secret_enc, is_enabled")
+    .select("webhook_secret_enc, credentials_enc, is_enabled")
     .eq("account_id", accountId)
     .eq("provider", "woocommerce")
     .maybeSingle();
@@ -62,8 +68,14 @@ export async function POST(req: Request) {
     );
   }
 
-  const secret = decrypt(cfg.webhook_secret_enc);
-  if (!verifyWooWebhookSignature(rawBody, signature, secret)) {
+  let secret = "";
+  if (cfg.webhook_secret_enc) {
+    secret = decrypt(cfg.webhook_secret_enc);
+  } else if (cfg.credentials_enc) {
+    const parsedCreds = JSON.parse(decrypt(cfg.credentials_enc)) as Record<string, string>;
+    secret = parsedCreds.webhookSecret ?? "";
+  }
+  if (!secret || !verifyWooWebhookSignature(rawBody, signature, secret)) {
     await supabase.from("ec_webhook_events").insert({
       account_id: accountId,
       source: "woocommerce",

@@ -11,7 +11,6 @@ import { useTheme } from "@/hooks/use-theme";
 import { useTotalUnread } from "@/hooks/use-total-unread";
 import {
   BarChart3,
-  Bot,
   ChevronsUpDown,
   FileText,
   LayoutDashboard,
@@ -94,7 +93,6 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
     label: "Management",
     items: [
       { href: "/analytics", label: "Analytics", icon: BarChart3 },
-      { href: "/agents", label: "AI Assistant", icon: Bot },
       { href: "/integrations", label: "Integrations", icon: Plug },
       { href: "/team", label: "Team", icon: UsersRound },
       { href: "/settings", label: "Settings", icon: Settings },

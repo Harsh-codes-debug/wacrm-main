@@ -142,7 +142,7 @@ describe("workflow execution engine", () => {
     const tpl = WORKFLOW_TEMPLATES.find((t) => t.slug === "order_confirmation")!;
     const run = executeWorkflowGraph({
       workflow: makeWorkflow(tpl.graph, { requiresOptIn: false, retryPolicy: { maxRetries: 2, backoffSeconds: 10 } }),
-      payload: { customer: { name: "Aarav", consent: "opted_in" }, order: { number: "EC-1099", total: 999 } },
+      payload: { customer: { name: "Rohan", consent: "opted_in" }, order: { number: "EC-1099", total: 999 } },
       mode: "demo",
       triggeredBy: "test",
       simulateFailureNodeId: "a1",
@@ -155,7 +155,7 @@ describe("workflow execution engine", () => {
     const tpl = WORKFLOW_TEMPLATES.find((t) => t.slug === "order_confirmation")!;
     const run = executeWorkflowGraph({
       workflow: makeWorkflow(tpl.graph, { requiresOptIn: false }),
-      payload: { customer: { name: "Aarav", consent: "opted_in" }, order: { number: "EC-1099", total: 999 } },
+      payload: { customer: { name: "Rohan", consent: "opted_in" }, order: { number: "EC-1099", total: 999 } },
       mode: "live",
       triggeredBy: "test",
       connectedProviders: new Set(),

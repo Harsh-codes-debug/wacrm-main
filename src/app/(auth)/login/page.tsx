@@ -209,6 +209,44 @@ function LoginPageInner() {
               {t("createAccount")}
             </Link>
           </p>
+
+          {(process.env.NEXT_PUBLIC_ENABLE_GOOGLE_OAUTH === "true" ||
+            process.env.NEXT_PUBLIC_ENABLE_APPLE_OAUTH === "true") && (
+            <div className="mt-4 space-y-2 border-t border-border pt-4">
+              {process.env.NEXT_PUBLIC_ENABLE_GOOGLE_OAUTH === "true" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={async () => {
+                    const supabase = createClient();
+                    await supabase.auth.signInWithOAuth({
+                      provider: "google",
+                      options: { redirectTo: `${window.location.origin}/auth/callback?next=/dashboard` },
+                    });
+                  }}
+                >
+                  Continue with Google
+                </Button>
+              )}
+              {process.env.NEXT_PUBLIC_ENABLE_APPLE_OAUTH === "true" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={async () => {
+                    const supabase = createClient();
+                    await supabase.auth.signInWithOAuth({
+                      provider: "apple",
+                      options: { redirectTo: `${window.location.origin}/auth/callback?next=/dashboard` },
+                    });
+                  }}
+                >
+                  Continue with Apple
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
         <p className="mt-5 text-center text-[11.5px] text-muted-foreground">

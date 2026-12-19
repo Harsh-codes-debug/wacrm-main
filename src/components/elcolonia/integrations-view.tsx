@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -18,7 +18,11 @@ import {
   type IntegrationCatalogItem,
   type IntegrationCategory,
 } from "@/lib/integrations/catalog";
-import { COST_TIER_META, getIntegrationCostTier, type CostTier } from "@/lib/integrations/cost-tier";
+import {
+  COST_TIER_META,
+  getIntegrationCostTier,
+  type CostTier,
+} from "@/lib/integrations/cost-tier";
 import { ConfirmDialog } from "./confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,26 +35,69 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
-type StatusFilter = "all" | "connected" | "not_connected" | "live_supported" | "planned";
+const PRIORITY_IDS = new Set([
+  "elcolonia_commerce",
+  "woocommerce",
+  "whatsapp_cloud",
+  "razorpay",
+  "shiprocket",
+  "google_sheets",
+  "gmail",
+  "custom_rest_api",
+  "webhooks",
+  "openai",
+  "anthropic",
+]);
 
-function TierBadge({ tier }: { tier: IntegrationCatalogItem["supportTier"] }) {
-  const map = {
-    live_supported: {
-      label: "Backend ready",
+type HonestStatus =
+  | "connected_verified"
+  | "connection_failed"
+  | "demo_only"
+  | "coming_soon"
+  | "not_configured";
+
+interface LiveConfigRow {
+  provider: string;
+  public_metadata?: Record<string, string>;
+  is_enabled?: boolean;
+  last_tested_at?: string | null;
+  last_test_status?: string | null;
+  last_synced_at?: string | null;
+  last_error?: string | null;
+}
+
+function StatusLabel({ status }: { status: HonestStatus }) {
+  const map: Record<HonestStatus, { label: string; dot: string; cls: string }> = {
+    connected_verified: {
+      label: "Connected and verified",
+      dot: "bg-status-good",
       cls: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300",
     },
-    configurable: {
-      label: "Adapter required",
+    connection_failed: {
+      label: "Connection failed",
+      dot: "bg-status-critical",
+      cls: "border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300",
+    },
+    demo_only: {
+      label: "Demo only",
+      dot: "bg-status-warning",
       cls: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300",
     },
-    planned: {
-      label: "Planned",
+    coming_soon: {
+      label: "Coming soon",
+      dot: "bg-zinc-400",
       cls: "border-border bg-muted text-muted-foreground",
     },
+    not_configured: {
+      label: "Not configured",
+      dot: "bg-zinc-300 dark:bg-zinc-600",
+      cls: "border-border bg-card text-muted-foreground",
+    },
   };
-  const info = map[tier];
+  const info = map[status];
   return (
-    <span className={cn("inline-flex rounded-md border px-1.5 py-0.5 text-[11px] font-medium", info.cls)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium", info.cls)}>
+      <span className={cn("h-1.5 w-1.5 rounded-full", info.dot)} />
       {info.label}
     </span>
   );
@@ -66,42 +113,64 @@ export function IntegrationsView() {
     runSimulatedWooSync,
   } = useDemo();
 
+  const [section, setSection] = useState<"available" | "coming_soon">("available");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<"all" | IntegrationCategory>("all");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [costFilter, setCostFilter] = useState<"all" | CostTier>("all");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [formValues, setFormValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [liveConfigs, setLiveConfigs] = useState<Record<string, LiveConfigRow>>({});
+  const [liveError, setLiveError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isDemo) return;
+    let cancelled = false;
+    fetch("/api/integrations")
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`Could not load live integration status (HTTP ${res.status}).`);
+        const body = (await res.json()) as { integrations?: LiveConfigRow[] };
+        if (cancelled) return;
+        const map: Record<string, LiveConfigRow> = {};
+        for (const row of body.integrations ?? []) map[row.provider] = row;
+        setLiveConfigs(map);
+      })
+      .catch((err) => {
+        if (!cancelled) setLiveError(err instanceof Error ? err.message : "Failed to load integrations.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemo]);
+
+  const getHonestStatus = (item: IntegrationCatalogItem): HonestStatus => {
+    if (isDemo) {
+      const ds = state.integrationStates[item.id]?.status;
+      if (ds === "demo_configured") return "demo_only";
+      return item.supportTier === "planned" ? "coming_soon" : "not_configured";
+    }
+    const lc = liveConfigs[item.id];
+    if (lc?.last_test_status === "connected") return "connected_verified";
+    if (lc?.last_test_status === "failed" || lc?.last_error) return "connection_failed";
+    if (item.supportTier === "planned") return "coming_soon";
+    return "not_configured";
+  };
 
   const activeItem = activeId
     ? INTEGRATIONS_CATALOG.find((i) => i.id === activeId) ?? null
     : null;
-  const activeState = activeItem
-    ? state.integrationStates[activeItem.id]
-    : undefined;
+  const activeDemoState = activeItem ? state.integrationStates[activeItem.id] : undefined;
+  const activeLiveRow = activeItem ? liveConfigs[activeItem.id] : undefined;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return INTEGRATIONS_CATALOG.filter((item) => {
+      const isPriority = PRIORITY_IDS.has(item.id) && item.supportTier !== "planned";
+      if (section === "available" && !isPriority && item.id !== "elcolonia_commerce") return false;
+      if (section === "coming_soon" && (isPriority || item.id === "elcolonia_commerce")) return false;
       if (category !== "all" && item.category !== category) return false;
-      const st = state.integrationStates[item.id]?.status ?? "disconnected";
-      if (statusFilter === "connected" && st !== "connected" && st !== "demo_configured") {
-        return false;
-      }
-      if (statusFilter === "not_connected" && (st === "connected" || st === "demo_configured")) {
-        return false;
-      }
-      if (statusFilter === "live_supported" && item.supportTier !== "live_supported") {
-        return false;
-      }
-      if (statusFilter === "planned" && item.supportTier !== "planned") {
-        return false;
-      }
-      if (costFilter !== "all" && getIntegrationCostTier(item.id) !== costFilter) {
-        return false;
-      }
+      if (costFilter !== "all" && getIntegrationCostTier(item.id) !== costFilter) return false;
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
@@ -109,11 +178,13 @@ export function IntegrationsView() {
         item.description.toLowerCase().includes(q)
       );
     });
-  }, [query, category, statusFilter, costFilter, state.integrationStates]);
+  }, [section, query, category, costFilter]);
 
   const openDrawer = (item: IntegrationCatalogItem) => {
     setActiveId(item.id);
-    const meta = state.integrationStates[item.id]?.publicMetadata ?? {};
+    const meta = isDemo
+      ? (state.integrationStates[item.id]?.publicMetadata ?? {})
+      : (liveConfigs[item.id]?.public_metadata ?? {});
     const seed: Record<string, string> = {};
     for (const f of item.fields) {
       seed[f.key] = f.type === "password" ? "" : (meta[f.key] ?? "");
@@ -133,14 +204,10 @@ export function IntegrationsView() {
         }
       }
       saveIntegrationDemo(activeItem.id, publicMeta);
-      toast.info(
-        `Preview config saved locally for ${activeItem.name}. No secret API keys were stored or transmitted.`,
-      );
+      toast.info("Demo only: saved preview metadata locally. Zero secret keys transmitted.");
       setFormValues((prev) => {
         const cleared = { ...prev };
-        for (const f of activeItem.fields) {
-          if (f.type === "password") cleared[f.key] = "";
-        }
+        for (const f of activeItem.fields) if (f.type === "password") cleared[f.key] = "";
         return cleared;
       });
       return;
@@ -154,8 +221,17 @@ export function IntegrationsView() {
         body: JSON.stringify({ provider: activeItem.id, values: formValues }),
       });
       const body = (await res.json()) as { ok?: boolean; error?: string; message?: string };
-      if (!res.ok) throw new Error(body.error ?? "Failed to save integration.");
-      toast.success(body.message ?? "Saved securely.");
+      if (!res.ok) throw new Error(body.error ?? "Save failed.");
+      toast.success(body.message ?? "Credentials encrypted and saved.");
+      setLiveConfigs((prev) => ({
+        ...prev,
+        [activeItem.id]: {
+          provider: activeItem.id,
+          is_enabled: true,
+          last_test_status: "untested",
+          last_error: null,
+        },
+      }));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Save failed.");
     } finally {
@@ -175,60 +251,114 @@ export function IntegrationsView() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ provider: activeItem.id }),
     });
-    const data = (await res.json()) as { ok?: boolean; error?: string; message?: string };
-    if (res.ok && data.ok) toast.success(data.message ?? "Verified connection.");
-    else toast.error(data.error ?? "Connection test could not verify provider.");
+    const data = (await res.json()) as { ok?: boolean; error?: string; message?: string; testedAt?: string };
+    if (res.ok && data.ok) {
+      toast.success(data.message ?? "Connected and verified.");
+      setLiveConfigs((prev) => ({
+        ...prev,
+        [activeItem.id]: {
+          ...prev[activeItem.id],
+          provider: activeItem.id,
+          last_test_status: "connected",
+          last_tested_at: data.testedAt ?? new Date().toISOString(),
+          last_error: null,
+        },
+      }));
+    } else {
+      const msg = data.error ?? "Verification failed.";
+      toast.error(msg);
+      setLiveConfigs((prev) => ({
+        ...prev,
+        [activeItem.id]: {
+          ...prev[activeItem.id],
+          provider: activeItem.id,
+          last_test_status: "failed",
+          last_error: msg,
+        },
+      }));
+    }
   };
 
   const handleDisconnect = async () => {
     if (!activeItem) return;
     if (isDemo) {
       disconnectIntegrationDemo(activeItem.id);
-      toast.success(`${activeItem.name} disconnected from demo preview.`);
+      toast.success(`${activeItem.name} reset to Not configured.`);
       setConfirmDisconnect(false);
       return;
     }
     const res = await fetch(`/api/integrations?provider=${encodeURIComponent(activeItem.id)}`, {
       method: "DELETE",
     });
-    if (res.ok) toast.success(`${activeItem.name} disconnected.`);
-    else toast.error("Failed to disconnect integration.");
+    if (res.ok) {
+      toast.success(`${activeItem.name} disconnected.`);
+      setLiveConfigs((prev) => {
+        const next = { ...prev };
+        delete next[activeItem.id];
+        return next;
+      });
+    } else {
+      toast.error("Failed to disconnect.");
+    }
     setConfirmDisconnect(false);
   };
 
-  const counts = useMemo(() => {
-    const backendReady = INTEGRATIONS_CATALOG.filter((i) => i.supportTier === "live_supported").length;
-    const configuredDemo = Object.values(state.integrationStates).filter(
-      (s) => s.status === "demo_configured" || s.status === "connected",
-    ).length;
-    return { total: INTEGRATIONS_CATALOG.length, backendReady, configuredDemo };
-  }, [state.integrationStates]);
+  const availableCount = INTEGRATIONS_CATALOG.filter(
+    (i) => (PRIORITY_IDS.has(i.id) && i.supportTier !== "planned") || i.id === "elcolonia_commerce",
+  ).length;
+  const comingSoonCount = INTEGRATIONS_CATALOG.length - availableCount;
 
   return (
     <div className="mx-auto max-w-[1360px] space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-semibold tracking-tight text-foreground">
-            Integrations Marketplace
+            Integrations
           </h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
-            {counts.total} apps across {INTEGRATION_CATEGORIES.length} categories · {counts.backendReady} backend-ready · {counts.configuredDemo} preview-configured
+            Prioritized commerce, messaging, payment, shipping, and Google connectors.
           </p>
+        </div>
+        <div className="inline-flex rounded-md border border-border bg-card p-0.5 text-[12.5px]">
+          <button
+            type="button"
+            onClick={() => setSection("available")}
+            className={cn(
+              "rounded px-3 py-1 font-medium transition-colors",
+              section === "available" ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            Prioritized ({availableCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSection("coming_soon")}
+            className={cn(
+              "rounded px-3 py-1 font-medium transition-colors",
+              section === "coming_soon" ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            Coming soon ({comingSoonCount})
+          </button>
         </div>
       </div>
 
-      {/* Honesty Notice */}
-      <div className="flex items-start gap-2.5 rounded-lg border border-border bg-card px-4 py-3 text-[12.5px] text-muted-foreground">
+      <div className="flex items-start gap-2.5 rounded-lg border border-border bg-card px-4 py-2.5 text-[12.5px] text-muted-foreground">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-status-good" />
         <p>
-          <strong className="font-medium text-foreground">Transparent connection status:</strong>{" "}
           {isDemo
-            ? "Demo Mode stores zero secret API keys and never reports fake live connections."
-            : "Credentials are AES-256-GCM encrypted server-side. Planned or external OAuth integrations require authorized accounts before live sync."}
+            ? "Demo only: secrets are never stored or sent, and live verification is disabled."
+            : "Live credentials are AES-256-GCM encrypted server-side. No provider shows Connected until verified."}
         </p>
       </div>
 
-      {/* Search + Filters */}
+      {!isDemo && liveError && (
+        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-2.5 text-[12.5px] text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+          {liveError}
+        </div>
+      )}
+
+      {/* Search + Category + Cost Filters */}
       <div className="space-y-2.5 rounded-lg border border-border bg-card p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="relative w-full sm:w-72">
@@ -236,52 +366,26 @@ export function IntegrationsView() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search apps, payments, shipping, AI…"
+              placeholder="Search integrations…"
               className="h-8 pl-8 text-[13px]"
             />
           </div>
           <div className="flex flex-wrap gap-1">
             {(
               [
-                ["all", "All status"],
-                ["live_supported", "Backend ready"],
-                ["connected", "Configured"],
-                ["not_connected", "Not connected"],
-                ["planned", "Planned"],
-              ] as Array<[StatusFilter, string]>
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setStatusFilter(id)}
-                className={cn(
-                  "rounded px-2.5 py-1 text-[12px] font-medium transition-colors",
-                  statusFilter === id
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-            <span className="mx-1 hidden h-5 w-px self-center bg-border sm:inline-block" />
-            {(
-              [
                 ["all", "All costs"],
-                ["free_internal", "Free"],
+                ["free_internal", "Free internal"],
                 ["free_tier_limited", "Free tier"],
                 ["paid_metered", "Paid API"],
               ] as Array<["all" | CostTier, string]>
             ).map(([id, label]) => (
               <button
-                key={`cost-${id}`}
+                key={id}
                 type="button"
                 onClick={() => setCostFilter(id)}
                 className={cn(
-                  "rounded px-2 py-1 text-[12px] font-medium transition-colors",
-                  costFilter === id
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
+                  "rounded px-2.5 py-1 text-[12px] font-medium transition-colors",
+                  costFilter === id ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {label}
@@ -289,19 +393,16 @@ export function IntegrationsView() {
             ))}
           </div>
         </div>
-
         <div className="flex flex-wrap gap-1 border-t border-border pt-2.5">
           <button
             type="button"
             onClick={() => setCategory("all")}
             className={cn(
-              "rounded px-2.5 py-1 text-[12px] font-medium transition-colors",
-              category === "all"
-                ? "bg-foreground text-background"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              "rounded px-2.5 py-1 text-[12px] font-medium",
+              category === "all" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
             )}
           >
-            All ({INTEGRATIONS_CATALOG.length})
+            All categories
           </button>
           {INTEGRATION_CATEGORIES.map((cat) => (
             <button
@@ -309,10 +410,8 @@ export function IntegrationsView() {
               type="button"
               onClick={() => setCategory(cat)}
               className={cn(
-                "rounded px-2.5 py-1 text-[12px] font-medium transition-colors",
-                category === cat
-                  ? "bg-foreground text-background"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                "rounded px-2.5 py-1 text-[12px] font-medium",
+                category === cat ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
               )}
             >
               {cat}
@@ -321,139 +420,92 @@ export function IntegrationsView() {
         </div>
       </div>
 
-      {/* App Grid */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((item) => {
-          const st = state.integrationStates[item.id]?.status ?? "disconnected";
-          return (
-            <div
-              key={item.id}
-              className="flex flex-col justify-between rounded-lg border border-border bg-card p-4 transition-colors hover:border-foreground/30"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h2 className="truncate text-[14px] font-semibold text-foreground">
-                      {item.name}
-                    </h2>
-                    <p className="text-[11.5px] text-muted-foreground">
-                      {item.category} · {item.authType}
-                    </p>
-                  </div>
-                  <TierBadge tier={item.supportTier} />
-                </div>
-                <p className="mt-2.5 text-[12.5px] leading-relaxed text-muted-foreground">
-                  {item.description}
-                </p>
-                <p className="mt-2 text-[11px] text-muted-foreground">
-                  Cost:{" "}
-                  <span
-                    className={cn(
-                      "font-medium",
-                      getIntegrationCostTier(item.id) === "free_internal"
-                        ? "text-status-good"
-                        : getIntegrationCostTier(item.id) === "free_tier_limited"
-                          ? "text-status-warning"
-                          : "text-status-critical",
-                    )}
-                  >
-                    {COST_TIER_META[getIntegrationCostTier(item.id)].label}
-                  </span>
-                </p>
-              </div>
-
-              <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
-                <span className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">
-                  <span
-                    className={cn(
-                      "h-1.5 w-1.5 rounded-full",
-                      st === "connected"
-                        ? "bg-status-good"
-                        : st === "demo_configured"
-                          ? "bg-status-warning"
-                          : st === "error"
-                            ? "bg-status-critical"
-                            : "bg-zinc-300 dark:bg-zinc-600",
-                    )}
-                  />
-                  {st === "connected"
-                    ? "Connected"
-                    : st === "demo_configured"
-                      ? "Demo configured"
-                      : st === "error"
-                        ? "Error"
-                        : "Not connected"}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-[12px]"
-                  onClick={() => openDrawer(item)}
-                >
-                  Configure
-                </Button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Sync & Webhook Logs Summary */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="overflow-hidden rounded-lg border border-border bg-card">
-          <div className="border-b border-border bg-muted/40 px-4 py-2.5 text-[13px] font-semibold text-foreground">
-            Recent synchronization logs
-          </div>
-          <div className="divide-y divide-border">
-            {state.syncLogs.slice(0, 5).map((log) => (
-              <div key={log.id} className="flex items-start justify-between gap-3 px-4 py-2.5 text-[12.5px]">
+      {/* Marketplace Cards */}
+      {filtered.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-border bg-card p-10 text-center text-[13px] text-muted-foreground">
+          No integrations match your current filters.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((item) => {
+            const st = getHonestStatus(item);
+            const tier = getIntegrationCostTier(item.id);
+            return (
+              <div
+                key={item.id}
+                className="flex flex-col justify-between rounded-lg border border-border bg-card p-4"
+              >
                 <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h2 className="truncate text-[14px] font-semibold text-foreground">
+                        {item.name}
+                      </h2>
+                      <p className="text-[11.5px] text-muted-foreground">
+                        {item.category} · {COST_TIER_META[tier].label}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-2.5 text-[12.5px] leading-relaxed text-muted-foreground">
+                    {item.description}
+                  </p>
+                </div>
+                <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
+                  <StatusLabel status={st} />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-[12px]"
+                    onClick={() => openDrawer(item)}
+                  >
+                    Configure
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Demo-only logs — NEVER rendered in Live Mode */}
+      {isDemo && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="overflow-hidden rounded-lg border border-border bg-card">
+            <div className="border-b border-border bg-muted/40 px-4 py-2.5 text-[13px] font-semibold text-foreground">
+              Demo sync log
+            </div>
+            <div className="divide-y divide-border">
+              {state.syncLogs.slice(0, 4).map((log) => (
+                <div key={log.id} className="px-4 py-2.5 text-[12.5px]">
                   <p className="font-medium capitalize text-foreground">
                     {log.entity} ({log.status}) · {log.recordsProcessed} records
                   </p>
-                  <p className="mt-0.5 text-muted-foreground">{log.message}</p>
+                  <p className="text-muted-foreground">{log.message}</p>
                 </div>
-                <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-                  {new Date(log.timestamp).toLocaleTimeString("en-IN", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="overflow-hidden rounded-lg border border-border bg-card">
-          <div className="border-b border-border bg-muted/40 px-4 py-2.5 text-[13px] font-semibold text-foreground">
-            Recent webhook events
-          </div>
-          <div className="divide-y divide-border">
-            {state.webhookEvents.slice(0, 5).map((ev) => (
-              <div key={ev.id} className="flex items-start justify-between gap-3 px-4 py-2.5 text-[12.5px]">
-                <div>
-                  <p className="flex items-center gap-1.5 font-medium text-foreground">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-status-good" />
-                    <span className="font-mono text-[12px]">{ev.topic}</span>
-                    {ev.duplicate && (
-                      <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10.5px] text-amber-800">
-                        Duplicate ignored
-                      </span>
-                    )}
-                  </p>
-                  <p className="mt-0.5 text-muted-foreground">{ev.summary}</p>
+              ))}
+            </div>
+          </section>
+          <section className="overflow-hidden rounded-lg border border-border bg-card">
+            <div className="border-b border-border bg-muted/40 px-4 py-2.5 text-[13px] font-semibold text-foreground">
+              Demo webhook events
+            </div>
+            <div className="divide-y divide-border">
+              {state.webhookEvents.slice(0, 4).map((ev) => (
+                <div key={ev.id} className="flex items-start gap-2 px-4 py-2.5 text-[12.5px]">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-good" />
+                  <div>
+                    <p className="font-mono text-[12px] text-foreground">{ev.topic}</p>
+                    <p className="text-muted-foreground">{ev.summary}</p>
+                  </div>
                 </div>
-                <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                  {ev.source}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
 
-      {/* Configuration Side Drawer */}
+      {/* Configuration Drawer */}
       <Sheet open={Boolean(activeItem)} onOpenChange={(o) => !o && setActiveId(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           {activeItem && (
@@ -461,10 +513,11 @@ export function IntegrationsView() {
               <SheetHeader className="border-b border-border pb-4">
                 <SheetTitle className="flex flex-wrap items-center gap-2 text-[17px] font-semibold">
                   <span>{activeItem.name}</span>
-                  <TierBadge tier={activeItem.supportTier} />
+                  <StatusLabel status={getHonestStatus(activeItem)} />
                 </SheetTitle>
                 <p className="text-[12.5px] text-muted-foreground">
-                  {activeItem.category} · {activeItem.authType}
+                  {activeItem.category} · {activeItem.authType} ·{" "}
+                  {COST_TIER_META[getIntegrationCostTier(activeItem.id)].label}
                 </p>
               </SheetHeader>
 
@@ -474,22 +527,16 @@ export function IntegrationsView() {
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>
                       {activeItem.supportTier === "planned"
-                        ? "This integration is planned. You can save preview metadata now; live execution requires implementing and verifying its provider adapter."
-                        : "Live verification requires an authorized external account, OAuth approval, or webhook adapter configuration."}
+                        ? "Coming soon: live adapter not built yet. Credentials cannot be verified until the adapter is implemented."
+                        : "Requires an authorized external provider account or OAuth app before live verification succeeds."}
                     </span>
-                  </div>
-                )}
-
-                {activeState?.lastError && (
-                  <div className="rounded-md border border-red-200 bg-red-50 p-3 text-[12px] text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
-                    Last check: {activeState.lastError}
                   </div>
                 )}
 
                 <form onSubmit={handleSave} className="space-y-3">
                   <div className="flex items-center gap-1.5 text-[12px] font-semibold text-foreground">
                     <KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
-                    Credentials ({isDemo ? "not stored in Demo Mode" : "AES-256-GCM encrypted server-side"})
+                    Credentials ({isDemo ? "demo preview only" : "AES-256-GCM encrypted server-side"})
                   </div>
                   {activeItem.fields.map((field) => (
                     <div key={field.key} className="space-y-1">
@@ -501,23 +548,19 @@ export function IntegrationsView() {
                         placeholder={field.placeholder}
                         required={!isDemo && field.required}
                         onChange={(e) =>
-                          setFormValues((prev) => ({
-                            ...prev,
-                            [field.key]: e.target.value,
-                          }))
+                          setFormValues((prev) => ({ ...prev, [field.key]: e.target.value }))
                         }
                       />
                     </div>
                   ))}
                   <div className="flex flex-wrap gap-2 pt-1">
                     <Button type="submit" size="sm" disabled={saving}>
-                      {saving ? "Saving…" : isDemo ? "Save preview" : "Connect / Save keys"}
+                      {saving ? "Saving…" : isDemo ? "Save preview" : "Save encrypted keys"}
                     </Button>
                     <Button type="button" variant="outline" size="sm" onClick={handleTest}>
                       Test connection
                     </Button>
-                    {(activeState?.status === "connected" ||
-                      activeState?.status === "demo_configured") && (
+                    {(activeDemoState?.status === "demo_configured" || activeLiveRow) && (
                       <Button
                         type="button"
                         variant="outline"
@@ -535,7 +578,7 @@ export function IntegrationsView() {
                 {activeItem.id === "woocommerce" && isDemo && (
                   <div className="rounded-md border border-border p-3">
                     <p className="mb-2 text-[12px] font-semibold text-foreground">
-                      Manual sync preview
+                      Simulated sync (demo only)
                     </p>
                     <div className="grid grid-cols-2 gap-1.5">
                       {(["customers", "products", "orders", "inventory"] as const).map((e) => (
@@ -561,7 +604,7 @@ export function IntegrationsView() {
                 {activeItem.webhookPath && (
                   <div>
                     <p className="mb-1 text-[12px] font-semibold text-foreground">
-                      Incoming webhook URL
+                      Webhook endpoint
                     </p>
                     <code className="block overflow-x-auto rounded border border-border bg-muted/60 px-2.5 py-1.5 font-mono text-[11.5px]">
                       {activeItem.webhookPath}
@@ -580,32 +623,19 @@ export function IntegrationsView() {
                   </ol>
                 </div>
 
-                <div className="border-t border-border pt-3 text-[12px]">
-                  <p className="mb-1.5 font-semibold text-foreground">Event logs</p>
-                  <p className="mb-2 text-muted-foreground">
-                    Last tested:{" "}
-                    {activeState?.lastTestedAt
-                      ? new Date(activeState.lastTestedAt).toLocaleString("en-IN")
-                      : "Never"}
-                    {" · "}Last sync:{" "}
-                    {activeState?.lastSyncedAt
-                      ? new Date(activeState.lastSyncedAt).toLocaleString("en-IN")
-                      : "Never"}
-                  </p>
-                  <div className="space-y-1.5">
-                    {(activeState?.eventLogs ?? []).length === 0 ? (
-                      <p className="text-muted-foreground">No events recorded yet.</p>
-                    ) : (
-                      (activeState?.eventLogs ?? []).map((l) => (
-                        <div key={l.id} className="rounded border border-border bg-muted/30 p-2">
-                          <p className="text-foreground">{l.message}</p>
-                          <p className="mt-0.5 text-[11px] text-muted-foreground">
-                            {new Date(l.timestamp).toLocaleString("en-IN")}
-                          </p>
-                        </div>
-                      ))
-                    )}
-                  </div>
+                <div className="border-t border-border pt-3 text-[12px] text-muted-foreground">
+                  Last tested:{" "}
+                  {(isDemo ? activeDemoState?.lastTestedAt : activeLiveRow?.last_tested_at)
+                    ? new Date(
+                        (isDemo ? activeDemoState?.lastTestedAt : activeLiveRow?.last_tested_at)!,
+                      ).toLocaleString("en-IN")
+                    : "Never"}
+                  {" · "}Last sync:{" "}
+                  {(isDemo ? activeDemoState?.lastSyncedAt : activeLiveRow?.last_synced_at)
+                    ? new Date(
+                        (isDemo ? activeDemoState?.lastSyncedAt : activeLiveRow?.last_synced_at)!,
+                      ).toLocaleString("en-IN")
+                    : "Never"}
                 </div>
               </div>
             </>
@@ -617,7 +647,7 @@ export function IntegrationsView() {
         open={confirmDisconnect}
         onOpenChange={setConfirmDisconnect}
         title={`Disconnect ${activeItem?.name}?`}
-        description="This clears stored connection metadata for this provider. You can reconnect later."
+        description="This removes stored connection settings for this integration."
         confirmLabel="Disconnect"
         destructive
         onConfirm={handleDisconnect}
