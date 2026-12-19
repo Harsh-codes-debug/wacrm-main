@@ -50,6 +50,16 @@ export async function GET(
     );
   }
 
+  if (
+    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ) {
+    return NextResponse.json(
+      { ok: false, reason: "server_error" },
+      { status: 503 },
+    );
+  }
+
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("peek_invitation", {
     p_token_hash: hashInviteToken(token),

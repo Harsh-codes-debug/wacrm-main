@@ -70,6 +70,16 @@ export async function POST(
     );
   }
 
+  if (
+    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ) {
+    return NextResponse.json(
+      { error: "Live authentication is not configured." },
+      { status: 503 },
+    );
+  }
+
   const supabase = await createClient();
 
   // The RPC checks `auth.uid()` itself, but failing fast here
